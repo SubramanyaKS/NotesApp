@@ -1,113 +1,164 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/mockito.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:hive/hive.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
 
-class MockBox<T> extends Mock implements Box<T> {}
-
-class MockHive extends Mock {
-  Box<T> box<T>(String name) => MockBox<T>();
-}
-
 void main() {
-  late MockBox<Note> mockBox;
-  late NoteProvider noteData;
-  // Hive.initFlutter();
+  late Directory tempDir;
+  late Box<Note> noteBox;
+  late NoteProvider noteProvider;
 
-  setUp(() async{
-    await Hive.initFlutter();
-    Hive.registerAdapter(NoteAdapter());
-    await Hive.openBox<Note>('notes');
-    Hive.openBox<Note>('notes');
-    mockBox = MockBox<Note>();
-    when(Hive.box<Note>('notes')).thenReturn(mockBox);
-
-    noteData = NoteProvider();
+  setUp(() async {
+    tempDir = Directory.systemTemp.createTempSync('notesapp_unit_test_');
+    Hive.init(tempDir.path);
+    if (!Hive.isAdapterRegistered(NoteAdapter().typeId)) {
+      Hive.registerAdapter(NoteAdapter());
+    }
+    noteBox = await Hive.openBox<Note>('notes');
+    noteProvider = NoteProvider(noteBox: noteBox);
   });
+
+  tearDown(() async {
+    await noteBox.clear();
+    await noteBox.close();
+    await Hive.close();
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  Note createNote({
+    required int id,
+    required String title,
+    String body = 'Body content',
+    String priority = 'low',
+    bool pinned = false,
+  }) {
+    return Note(
+      id: id,
+      title: title,
+      body: body,
+      created: DateTime(2025, 1, 1),
+      priority: priority,
+      pinned: pinned,
+    );
+  }
 
   test('Add a note', () {
+    final note = createNote(id: 1, title: 'Test Note', body: 'This is a test');
 
-    final note = Note(
-      id: 1,
-      title: 'Test Note',
-      body: 'This is a test',
-      priority: 'low', created: DateTime.now(),
-      pinned: false,
-    );
+    noteProvider.addNote(note);
 
-    when(mockBox.add(note)).thenAnswer((_) async => 0);
-    when(mockBox.values).thenReturn([note]);
-
-    noteData.addNote(note);
-
-    verify(mockBox.add(note)).called(1);
-    expect(noteData.allNotes.contains(note), true);
+    expect(noteProvider.allNotes.length, 1);
+    expect(noteProvider.allNotes.first.title, 'Test Note');
   });
 
-  test('Remove a note', () {
-    final note = Note(
-      id: 1,
-      title: 'Test Note',
-      body: 'This is a test',
-      priority: 'low',
-      created: DateTime.now(),
-      pinned:true,
-    );
+  test('Remove a note by index and by Note object', () {
+    final note1 = createNote(id: 1, title: 'Note 1');
+    final note2 = createNote(id: 2, title: 'Note 2');
+    noteProvider.addNote(note1);
+    noteProvider.addNote(note2);
 
-    when(mockBox.values).thenReturn([note]);
-    when(mockBox.deleteAt(0)).thenAnswer((_) async {});
+    noteProvider.removeNote(note1);
+    expect(noteProvider.allNotes.length, 1);
+    expect(noteProvider.allNotes.first.title, 'Note 2');
 
-    noteData.removeNoteAt(0);
-
-    verify(mockBox.deleteAt(0)).called(1);
-    expect(noteData.allNotes.contains(note), false);
+    noteProvider.removeNoteAt(0);
+    expect(noteProvider.allNotes, isEmpty);
   });
 
-  test('Update a note', () {
-    final note = Note(
-      id: 1,
-      title: 'Test Note',
-      body: 'This is a test',
-      priority: 'low',
-      created: DateTime.now(),
-      pinned: false,
+  test('Update a note by index and by Note object', () {
+    final note = createNote(id: 1, title: 'Initial', body: 'Initial body');
+    noteProvider.addNote(note);
+
+    noteProvider.updateNote(0, 'Updated Title', 'Updated Body', 'high');
+    expect(noteProvider.allNotes.first.title, 'Updated Title');
+    expect(noteProvider.allNotes.first.body, 'Updated Body');
+    expect(noteProvider.allNotes.first.priority, 'high');
+
+    noteProvider.updateNoteByNote(
+      noteProvider.allNotes.first,
+      'Second Update',
+      'Second Body',
+      'medium',
     );
-
-    when(mockBox.getAt(0)).thenReturn(note);
-    when(mockBox.putAt(0, note)).thenAnswer((_) async {});
-
-    noteData.updateNote(0, 'Updated Title', 'Updated Body', 'high');
-
-    verify(mockBox.putAt(0, note)).called(1);
-    expect(note.title, 'Updated Title');
-    expect(note.body, 'Updated Body');
-    expect(note.priority, 'high');
+    expect(noteProvider.allNotes.first.title, 'Second Update');
+    expect(noteProvider.allNotes.first.body, 'Second Body');
+    expect(noteProvider.allNotes.first.priority, 'medium');
   });
 
-  test('Sort notes by title', () {
-    final note1 = Note(
-      id: 1,
-      title: 'B Note',
-      body: 'This is a test',
-      priority: 'low',
-      created: DateTime.now(),
-      pinned: false,
+  test('Search returns matching notes and empty list when no matches exist',
+      () {
+    noteProvider.addNote(
+        createNote(id: 1, title: 'Grocery List', body: 'Milk and eggs'));
+    noteProvider.addNote(
+        createNote(id: 2, title: 'Work Tasks', body: 'Finish Flutter refactor'));
+
+    noteProvider.searchNotes('grocery');
+    expect(noteProvider.filteredNotes.length, 1);
+    expect(noteProvider.filteredNotes.first.title, 'Grocery List');
+
+    noteProvider.searchNotes('nonexistent-term');
+    expect(noteProvider.filteredNotes, isEmpty);
+
+    noteProvider.searchNotes('');
+    expect(noteProvider.filteredNotes.length, 2);
+  });
+
+  test('Sort notes by title is case-insensitive and keeps pinned notes first',
+      () {
+    noteProvider.addNote(createNote(id: 1, title: 'banana', pinned: false));
+    noteProvider.addNote(createNote(id: 2, title: 'Apple', pinned: false));
+    noteProvider.addNote(createNote(id: 3, title: 'zebra', pinned: true));
+
+    noteProvider.sortNotes('title', true);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['zebra', 'Apple', 'banana'],
     );
-    final note2 = Note(
-      id: 2,
-      title: 'A Note',
-      body: 'Another test',
-      priority: 'high',
-      created: DateTime.now(),
-      pinned: true,
+
+    noteProvider.sortNotes('title', false);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['zebra', 'banana', 'Apple'],
+    );
+  });
+
+  test('Sort notes by index ascending and descending', () {
+    noteProvider.addNote(createNote(id: 30, title: 'Third'));
+    noteProvider.addNote(createNote(id: 10, title: 'First'));
+    noteProvider.addNote(createNote(id: 20, title: 'Second'));
+
+    noteProvider.sortNotes('index', true);
+    expect(noteProvider.filteredNotes.map((n) => n.id).toList(), [10, 20, 30]);
+
+    noteProvider.sortNotes('index', false);
+    expect(noteProvider.filteredNotes.map((n) => n.id).toList(), [30, 20, 10]);
+  });
+
+  test('Pinning moves note to top and preserves active search and sort', () {
+    final note1 = createNote(id: 1, title: 'Flutter Basics');
+    final note2 = createNote(id: 2, title: 'Flutter Advanced');
+    final note3 = createNote(id: 3, title: 'Cooking');
+
+    noteProvider.addNote(note1);
+    noteProvider.addNote(note2);
+    noteProvider.addNote(note3);
+
+    noteProvider.searchNotes('flutter');
+    noteProvider.sortNotes('title', true);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Flutter Advanced', 'Flutter Basics'],
     );
 
-    when(mockBox.values).thenReturn([note1, note2]);
-
-    noteData.sortNotes('title', true);
-
-    expect(noteData.filteredNotes[0].title, 'A Note');
-    expect(noteData.filteredNotes[1].title, 'B Note');
+    noteProvider.pinNote(note1);
+    expect(note1.pinned, isTrue);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Flutter Basics', 'Flutter Advanced'],
+    );
   });
 }

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
+import 'package:notesapp/utils/priority.dart';
 import 'package:notesapp/utils/utils.dart';
 import 'package:notesapp/widgets/custom_toast.dart';
+import 'package:notesapp/widgets/priority_selector.dart';
 import 'package:provider/provider.dart';
-
-import '../utils/priority.dart';
 
 class ViewNoteScreen extends StatefulWidget {
   final Note note;
@@ -19,6 +19,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
   final titleController = TextEditingController();
   final bodyController = TextEditingController();
   bool editable = false;
+  late bool _pinned;
   Priority? _priority;
 
   @override
@@ -26,125 +27,145 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
     super.initState();
     titleController.text = widget.note.title;
     bodyController.text = widget.note.body;
-    _priority = priorityFromString(widget.note.priority);
+    _priority = priorityFromString(widget.note.priority) ?? Priority.low;
+    _pinned = widget.note.pinned;
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    bodyController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(
+        title: Text(editable ? 'Edit Note' : 'Note Details'),
         actions: [
           IconButton(
+            tooltip: _pinned ? 'Unpin Note' : 'Pin Note',
             onPressed: () {
-              if (editable == false) {
-                setState(() {
-                  editable = !editable;
-                });
-              }
+              context.read<NoteProvider>().pinNote(widget.note);
+              setState(() {
+                _pinned = widget.note.pinned;
+              });
             },
-            icon: const Icon(
-              Icons.edit_sharp,
-              color: Colors.orange,
+            icon: Icon(
+              _pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+              color:
+                  _pinned ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              tooltip: editable ? 'Editing' : 'Edit Note',
+              onPressed: () {
+                if (!editable) {
+                  setState(() {
+                    editable = true;
+                  });
+                }
+              },
+              icon: Icon(
+                editable ? Icons.edit_rounded : Icons.edit_outlined,
+                color: editable
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
-        title: const Text("Notes App"),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          children: [
-            TextFormField(
-              readOnly: !editable,
-              controller: titleController,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                readOnly: !editable,
+                controller: titleController,
+                textCapitalization: TextCapitalization.sentences,
+                style: theme.textTheme.headlineSmall,
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'Title',
+                  hintStyle: theme.textTheme.headlineSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                ),
               ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                hintText: "Title",
-              ),
-            ),
-            const SizedBox(
-              height: 18,
-            ),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                "Priority:",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            RadioGroup<Priority>(
-              groupValue: _priority,
-              onChanged: (value) {
-                setState(() => _priority = value);
-              },
-              child: const Row(
+              const SizedBox(height: 6),
+              Row(
                 children: [
-                  Expanded(
-                    child: RadioListTile<Priority>(
-                      title: Text(
-                        'Low',
-                        style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      value: Priority.low,
-                    ),
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                  Expanded(
-                    child: RadioListTile<Priority>(
-                      title: Text(
-                        'Medium',
-                        style: TextStyle(
-                          color: Colors.yellow,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      value: Priority.medium,
-                    ),
-                  ),
-                  Expanded(
-                    child: RadioListTile<Priority>(
-                      title: Text(
-                        'High',
-                        style: TextStyle(
-                          color: Colors.red,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      value: Priority.high,
-                    ),
+                  const SizedBox(width: 6),
+                  Text(
+                    formatNoteDate(widget.note.created, includeTime: true),
+                    style: theme.textTheme.labelMedium,
                   ),
                 ],
               ),
-            ),
-            const SizedBox(
-              height: 18,
-            ),
-            TextFormField(
-              readOnly: !editable,
-              maxLines: 10,
-              controller: bodyController,
-              style: const TextStyle(
-                fontSize: 18,
+              const SizedBox(height: 18),
+              Text(
+                'PRIORITY',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  letterSpacing: 0.8,
+                ),
               ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                hintText: "Your note",
+              const SizedBox(height: 10),
+              PrioritySelector(
+                selected: _priority,
+                enabled: editable,
+                onChanged: (value) {
+                  if (!editable) return;
+                  setState(() => _priority = value);
+                },
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: TextFormField(
+                  readOnly: !editable,
+                  maxLines: null,
+                  expands: true,
+                  textAlignVertical: TextAlignVertical.top,
+                  controller: bodyController,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: theme.textTheme.bodyLarge,
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    hintText: 'Your note',
+                    hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                      color:
+                          colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       floatingActionButton: editable
           ? Consumer<NoteProvider>(
               builder: (context, provider, _) => FloatingActionButton(
-                backgroundColor: Colors.orange,
-                splashColor: Colors.orangeAccent,
                 onPressed: () => _saveNote(provider),
                 tooltip: 'Save Note',
                 child: const Icon(Icons.save),
@@ -155,21 +176,37 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
   }
 
   void _saveNote(NoteProvider provider) {
-    if (titleController.text.isEmpty || bodyController.text.isEmpty) return;
+    if (titleController.text.trim().isEmpty ||
+        bodyController.text.trim().isEmpty ||
+        _priority == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: CustomToast(
+            message: 'Please complete all fields',
+            color: Color(0xFFD32F2F),
+            icons: Icons.warning_rounded,
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+        ),
+      );
+      return;
+    }
 
     provider.updateNoteByNote(
       widget.note,
-      titleController.text,
-      bodyController.text,
+      titleController.text.trim(),
+      bodyController.text.trim(),
       _priority!.name,
     );
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: CustomToast(
-          message: "Changes has been saved",
-          color: Colors.green,
-          icons: Icons.check,
+          message: 'Changes saved',
+          color: Color(0xFF2E7D32),
+          icons: Icons.check_circle_rounded,
         ),
         behavior: SnackBarBehavior.floating,
         backgroundColor: Colors.transparent,

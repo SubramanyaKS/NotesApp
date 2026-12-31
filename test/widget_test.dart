@@ -1,30 +1,99 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:hive/hive.dart';
 import 'package:notesapp/main.dart';
+import 'package:notesapp/models/note.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  late Box<Note> noteBox;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUpAll(() {
+    if (!Hive.isAdapterRegistered(NoteAdapter().typeId)) {
+      Hive.registerAdapter(NoteAdapter());
+    }
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  setUp(() async {
+    noteBox = await Hive.openBox<Note>('notes', bytes: Uint8List(0));
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  tearDown(() async {
+    if (noteBox.isOpen) {
+      await noteBox.close();
+    }
+  });
+
+  testWidgets('Shows empty state when there are no notes',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notes App'), findsOneWidget);
+    expect(find.text('No Notes Found'), findsOneWidget);
+  });
+
+  testWidgets('Creates a note and filters with search',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Create Note'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Title'), 'Buy Milk');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Your note'), '2 liters of milk');
+
+    await tester.tap(find.byIcon(Icons.save));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buy Milk'), findsOneWidget);
+    expect(find.text('No Notes Found'), findsNothing);
+
+    await tester.enterText(find.byType(SearchBar), 'does-not-exist');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Notes Found'), findsOneWidget);
+    expect(find.text('Buy Milk'), findsNothing);
+
+    await tester.enterText(find.byType(SearchBar), '');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buy Milk'), findsOneWidget);
+  });
+
+  testWidgets('Opens note in view screen and edits it',
+      (WidgetTester tester) async {
+    await noteBox.add(Note(
+      id: 1,
+      title: 'Meeting Notes',
+      body: 'Discuss roadmap',
+      created: DateTime(2025, 1, 1),
+      priority: 'low',
+      pinned: false,
+    ));
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Meeting Notes'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Save Note'), findsNothing);
+
+    await tester.tap(find.byTooltip('Edit Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Save Note'), findsOneWidget);
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Meeting Notes'), 'Updated Meeting');
+    await tester.tap(find.byTooltip('Save Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Updated Meeting'), findsOneWidget);
   });
 }

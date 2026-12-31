@@ -3,6 +3,7 @@ import 'package:hive_flutter/adapters.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
 import 'package:notesapp/screen/homescreen.dart';
+import 'package:notesapp/utils/theme.dart';
 import 'package:provider/provider.dart';
 
 
@@ -27,20 +28,19 @@ void main() async{
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final Box<Note>? noteBox;
+  const MyApp({super.key, this.noteBox});
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(create: (context)=>NoteProvider(),
-    builder: (context,child)=>MaterialApp(
-      title: 'Note App',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.orangeAccent),
-        useMaterial3: true,
+    return ChangeNotifierProvider(
+      create: (context) => NoteProvider(noteBox: noteBox),
+      builder: (context, child) => MaterialApp(
+        title: 'Note App',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: const HomeScreen(),
       ),
-      home: const HomeScreen(),
-    ),
     );
   }
 }

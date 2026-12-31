@@ -1,16 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:notesapp/utils/priority.dart';
 
-Color getPriorityColor(priority) {
-  Color color = Colors.green.shade200;
+class PriorityStyle {
+  final Color accent;
+  final Color background;
+  final String label;
+
+  const PriorityStyle({
+    required this.accent,
+    required this.background,
+    required this.label,
+  });
+}
+
+PriorityStyle getPriorityStyle(String priority) {
   if (priority == Priority.high.name) {
-    color = Colors.red.shade200;
+    return const PriorityStyle(
+      accent: Color(0xFFD32F2F),
+      background: Color(0xFFFFEBEE),
+      label: 'High',
+    );
   }
   if (priority == Priority.medium.name) {
-    color = Colors.yellow.shade200;
+    return const PriorityStyle(
+      accent: Color(0xFFEF6C00),
+      background: Color(0xFFFFF3E0),
+      label: 'Medium',
+    );
   }
-  return color;
+  return const PriorityStyle(
+    accent: Color(0xFF2E7D32),
+    background: Color(0xFFE8F5E9),
+    label: 'Low',
+  );
 }
+
+Color getPriorityColor(String priority) => getPriorityStyle(priority).background;
 
 Priority? priorityFromString(String priorityString) {
   try {
@@ -20,9 +46,15 @@ Priority? priorityFromString(String priorityString) {
   }
 }
 
+String formatNoteDate(DateTime date, {bool includeTime = false}) {
+  return includeTime
+      ? DateFormat('MMM d, y • h:mm a').format(date)
+      : DateFormat('MMM d, y').format(date);
+}
+
 Map<String, String> sortOptions = {
-  'Title Asc': 'Sort by Title Asc',
-  'Title Desc': 'Sort by Title Desc',
-  'Index Asc': 'Sort by Index Asc',
-  'Index Desc': 'Sort by Index Desc'
+  'Title Asc': 'Sort by Title (A–Z)',
+  'Title Desc': 'Sort by Title (Z–A)',
+  'Index Asc': 'Sort by Oldest First',
+  'Index Desc': 'Sort by Newest First',
 };
