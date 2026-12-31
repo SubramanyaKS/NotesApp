@@ -33,7 +33,10 @@ class PrioritySelector extends StatelessWidget {
           children: _orderedPriorities.asMap().entries.map((entry) {
             final index = entry.key;
             final priority = entry.value;
-            final style = getPriorityStyle(priority.name);
+            final style = getPriorityStyle(
+              priority.name,
+              brightness: theme.brightness,
+            );
             final isSelected = selected == priority;
 
             return Expanded(
@@ -51,7 +54,7 @@ class PrioritySelector extends StatelessWidget {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? style.background : Colors.white,
+                      color: isSelected ? style.background : theme.cardColor,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isSelected

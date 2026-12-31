@@ -9,11 +9,36 @@ class AppTheme {
       brightness: Brightness.light,
       surface: const Color(0xFFF8F9FA),
     );
+    return _buildTheme(
+      colorScheme: colorScheme,
+      cardColor: Colors.white,
+      borderAlpha: 0.6,
+    );
+  }
 
+  static ThemeData get darkTheme {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF121316),
+    );
+    return _buildTheme(
+      colorScheme: colorScheme,
+      cardColor: const Color(0xFF1C1E24),
+      borderAlpha: 0.45,
+    );
+  }
+
+  static ThemeData _buildTheme({
+    required ColorScheme colorScheme,
+    required Color cardColor,
+    required double borderAlpha,
+  }) {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colorScheme.surface,
+      cardColor: cardColor,
       appBarTheme: AppBarTheme(
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
@@ -81,13 +106,13 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: cardColor,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+            color: colorScheme.outlineVariant.withValues(alpha: borderAlpha),
           ),
         ),
       ),

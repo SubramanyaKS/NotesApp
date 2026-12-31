@@ -14,24 +14,28 @@ class PriorityStyle {
   });
 }
 
-PriorityStyle getPriorityStyle(String priority) {
+PriorityStyle getPriorityStyle(
+  String priority, {
+  Brightness brightness = Brightness.light,
+}) {
+  final isDark = brightness == Brightness.dark;
   if (priority == Priority.high.name) {
-    return const PriorityStyle(
-      accent: Color(0xFFD32F2F),
-      background: Color(0xFFFFEBEE),
+    return PriorityStyle(
+      accent: isDark ? const Color(0xFFEF5350) : const Color(0xFFD32F2F),
+      background: isDark ? const Color(0xFF3B1B1D) : const Color(0xFFFFEBEE),
       label: 'High',
     );
   }
   if (priority == Priority.medium.name) {
-    return const PriorityStyle(
-      accent: Color(0xFFEF6C00),
-      background: Color(0xFFFFF3E0),
+    return PriorityStyle(
+      accent: isDark ? const Color(0xFFFFB74D) : const Color(0xFFEF6C00),
+      background: isDark ? const Color(0xFF3B2A14) : const Color(0xFFFFF3E0),
       label: 'Medium',
     );
   }
-  return const PriorityStyle(
-    accent: Color(0xFF2E7D32),
-    background: Color(0xFFE8F5E9),
+  return PriorityStyle(
+    accent: isDark ? const Color(0xFF66BB6A) : const Color(0xFF2E7D32),
+    background: isDark ? const Color(0xFF19321C) : const Color(0xFFE8F5E9),
     label: 'Low',
   );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:notesapp/provider/note_provider.dart';
+import 'package:notesapp/provider/theme_provider.dart';
 import 'package:notesapp/screen/createnotescreen.dart';
 import 'package:notesapp/screen/viewnote_screen.dart';
 import 'package:notesapp/utils/utils.dart';
@@ -78,6 +79,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                       ),
+                      Consumer<ThemeProvider>(
+                        builder: (_, themeProvider, __) {
+                          final isDark = theme.brightness == Brightness.dark;
+                          return IconButton(
+                            tooltip: isDark
+                                ? 'Switch to light mode'
+                                : 'Switch to dark mode',
+                            padding: EdgeInsets.zero,
+                            onPressed: () =>
+                                themeProvider.toggleTheme(theme.brightness),
+                            icon: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: theme.cardColor,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: colorScheme.outlineVariant
+                                      .withValues(alpha: 0.6),
+                                ),
+                              ),
+                              child: Icon(
+                                isDark
+                                    ? Icons.light_mode_rounded
+                                    : Icons.dark_mode_rounded,
+                                size: 20,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 4),
                       PopupMenuButton<String>(
                         tooltip: 'Sort',
                         shape: RoundedRectangleBorder(
@@ -86,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: theme.cardColor,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: colorScheme.outlineVariant
@@ -143,7 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           : colorScheme.outlineVariant.withValues(alpha: 0.6),
                       width: searchFocused ? 1.5 : 1,
                     ),
-                    color: Colors.white,
+                    color: theme.cardColor,
                   ),
                   child: SearchBar(
                     focusNode: searchFocusNode,

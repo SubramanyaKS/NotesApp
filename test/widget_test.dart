@@ -96,4 +96,31 @@ void main() {
 
     expect(find.text('Updated Meeting'), findsOneWidget);
   });
+
+  testWidgets('Toggles between light and dark mode and persists setting',
+      (WidgetTester tester) async {
+    final settingsBox = await Hive.openBox('settings_test', bytes: Uint8List(0));
+    addTearDown(() async {
+      if (settingsBox.isOpen) {
+        await settingsBox.close();
+      }
+    });
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox, settingsBox: settingsBox));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Switch to dark mode'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Switch to dark mode'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Switch to light mode'), findsOneWidget);
+    expect(settingsBox.get('themeMode'), 'dark');
+
+    await tester.tap(find.byTooltip('Switch to light mode'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Switch to dark mode'), findsOneWidget);
+    expect(settingsBox.get('themeMode'), 'light');
+  });
 }

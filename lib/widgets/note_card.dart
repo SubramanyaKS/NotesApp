@@ -13,7 +13,10 @@ class NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final priorityStyle = getPriorityStyle(note.priority);
+    final priorityStyle = getPriorityStyle(
+      note.priority,
+      brightness: theme.brightness,
+    );
 
     return Card(
       clipBehavior: Clip.antiAlias,
