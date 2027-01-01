@@ -6,10 +6,11 @@ A clean, modern, and offline-first **Notes App** built with **Flutter**, **Provi
 
 - **Full CRUD Management**: Create, view, edit, and delete notes seamlessly (from both the home screen and note details screen).
 - **Editor Safeguards & Utilities**: Unsaved-changes confirmation dialog (`PopScope`), cancel-edit mode, one-tap copy to clipboard, and live word & character counter.
-- **Priority Levels**: Assign `High`, `Medium`, or `Low` priority with accessible color-coded accents and badges.
+- **Priority Levels & Custom Tags**: Assign `High`, `Medium`, or `Low` priority with accessible color-coded accents and badges, and organize notes with custom `#tags` and quick-pick suggestions.
 - **Pin Notes**: Pin important notes from the create/view screens or by long-pressing a card—pinned notes automatically stay at the top.
-- **Search & Filter Chips**: Real-time search across titles and bodies, plus quick filter chips (`All`, `Pinned`, `High`, `Medium`, `Low`).
-- **Sorting Options**: Sort notes by title (`A–Z` / `Z–A`) or creation order (`Oldest` / `Newest`) with an active sort indicator and persisted preference.
+- **Search & Filter Chips**: Real-time search across titles, bodies, and tags, plus quick filter chips (`All`, `Pinned`, `High`, `Medium`, `Low`, and active `#tags`).
+- **Sorting Options**: Sort notes by recently updated, title (`A–Z` / `Z–A`), or creation order (`Oldest` / `Newest`) with an active sort indicator and persisted preference.
+- **Last Edited Tracking**: Tracks both creation and last-modified timestamps (`updatedAt`) on every edited note.
 - **Grid & List Layouts**: Switch between a spacious list view and a compact 2-column grid view (persisted across restarts).
 - **Swipe-to-Delete with Undo**: Swipe notes left in list view to delete with an instant **UNDO** snackbar.
 - **Light & Dark Mode**: Material 3 light and dark themes with persisted theme preference stored in Hive.
@@ -38,7 +39,8 @@ lib/
     ├── custom_toast.dart
     ├── editor_stats_bar.dart
     ├── note_card.dart
-    └── priority_selector.dart
+    ├── priority_selector.dart
+    └── tag_editor.dart
 test/
 ├── notedata_test.dart
 └── widget_test.dart
@@ -89,14 +91,16 @@ flutter test
 
 ### `Note` Model (`notes` box)
 
-| Field      | Type       | Description                         |
-|------------|------------|-------------------------------------|
-| `id`       | `int`      | Unique timestamp-based note ID      |
-| `title`    | `String`   | Title of the note                   |
-| `body`     | `String`   | Content of the note                 |
-| `created`  | `DateTime` | Creation timestamp of the note      |
-| `priority` | `String`   | Priority level (`low`/`medium`/`high`) |
-| `pinned`   | `bool`     | Whether the note is pinned          |
+| Field       | Type           | Description                              |
+|-------------|----------------|------------------------------------------|
+| `id`        | `int`          | Unique timestamp-based note ID           |
+| `title`     | `String`       | Title of the note                        |
+| `body`      | `String`       | Content of the note                      |
+| `created`   | `DateTime`     | Creation timestamp of the note           |
+| `priority`  | `String`       | Priority level (`low`/`medium`/`high`)   |
+| `pinned`    | `bool`         | Whether the note is pinned               |
+| `updatedAt` | `DateTime?`    | Last edited timestamp (nullable)         |
+| `tags`      | `List<String>` | Custom category tags assigned to note    |
 
 ### App Preferences (`settings` box)
 

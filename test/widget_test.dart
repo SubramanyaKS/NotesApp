@@ -263,4 +263,44 @@ void main() {
 
     expect(find.text('No Notes Found'), findsOneWidget);
   });
+
+  testWidgets('Creates a note with tags and filters by tag chip',
+      (WidgetTester tester) async {
+    await noteBox.add(Note(
+      id: 1,
+      title: 'Personal Journal',
+      body: 'Weekend reflection',
+      created: DateTime(2025, 1, 1),
+      priority: 'low',
+      pinned: false,
+      tags: ['Personal'],
+    ));
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Create Note'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Title'), 'Project Spec');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Your note'), 'API design details');
+    await tester.tap(find.text('+ Work'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('#Work'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Save Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Project Spec'), findsOneWidget);
+    expect(find.text('Personal Journal'), findsOneWidget);
+
+    await tester.tap(find.text('#Work').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Project Spec'), findsOneWidget);
+    expect(find.text('Personal Journal'), findsNothing);
+  });
 }

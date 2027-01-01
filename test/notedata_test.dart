@@ -211,4 +211,72 @@ void main() {
     expect(provider2.isGridView, isTrue);
     expect(provider2.activeSortKey, 'Title Desc');
   });
+
+  test('Updates updatedAt timestamp and sorts by Recently Updated', () {
+    final older = Note(
+      id: 1,
+      title: 'Older Note',
+      body: 'Body 1',
+      created: DateTime(2025, 1, 1),
+      priority: 'low',
+      pinned: false,
+    );
+    final newer = Note(
+      id: 2,
+      title: 'Newer Note',
+      body: 'Body 2',
+      created: DateTime(2025, 2, 1),
+      priority: 'low',
+      pinned: false,
+    );
+
+    noteProvider.addNote(older);
+    noteProvider.addNote(newer);
+
+    expect(older.updatedAt, isNull);
+    noteProvider.updateNoteByNote(older, 'Older Note Edited', 'Body 1', 'low');
+    expect(older.updatedAt, isNotNull);
+
+    noteProvider.sortNotes('updated', false);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Older Note Edited', 'Newer Note'],
+    );
+  });
+
+  test('Collects allTags, filters by tag, and searches by tag', () {
+    noteProvider.addNote(Note(
+      id: 1,
+      title: 'Sprint Plan',
+      body: 'Tasks for Q1',
+      created: DateTime(2025, 1, 1),
+      priority: 'high',
+      pinned: false,
+      tags: ['Work', 'Planning'],
+    ));
+    noteProvider.addNote(Note(
+      id: 2,
+      title: 'Groceries',
+      body: 'Apples and bread',
+      created: DateTime(2025, 1, 2),
+      priority: 'low',
+      pinned: false,
+      tags: ['Personal', 'Shopping'],
+    ));
+
+    expect(noteProvider.allTags, ['Personal', 'Planning', 'Shopping', 'Work']);
+
+    noteProvider.setTagFilter('work');
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Sprint Plan'],
+    );
+
+    noteProvider.clearFilters();
+    noteProvider.searchNotes('shopping');
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Groceries'],
+    );
+  });
 }

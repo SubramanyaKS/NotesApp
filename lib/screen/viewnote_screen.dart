@@ -7,6 +7,7 @@ import 'package:notesapp/utils/utils.dart';
 import 'package:notesapp/widgets/custom_toast.dart';
 import 'package:notesapp/widgets/editor_stats_bar.dart';
 import 'package:notesapp/widgets/priority_selector.dart';
+import 'package:notesapp/widgets/tag_editor.dart';
 import 'package:provider/provider.dart';
 
 class ViewNoteScreen extends StatefulWidget {
@@ -23,13 +24,23 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
   bool editable = false;
   bool _isSaving = false;
   late bool _pinned;
+  late List<String> _tags;
   Priority? _priority;
+
+  bool get _tagsChanged {
+    if (_tags.length != widget.note.tags.length) return true;
+    for (int i = 0; i < _tags.length; i++) {
+      if (_tags[i] != widget.note.tags[i]) return true;
+    }
+    return false;
+  }
 
   bool get _hasUnsavedChanges =>
       editable &&
       (titleController.text != widget.note.title ||
           bodyController.text != widget.note.body ||
-          _priority?.name != widget.note.priority);
+          _priority?.name != widget.note.priority ||
+          _tagsChanged);
 
   @override
   void initState() {
@@ -38,6 +49,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
     bodyController.text = widget.note.body;
     _priority = priorityFromString(widget.note.priority) ?? Priority.low;
     _pinned = widget.note.pinned;
+    _tags = List<String>.from(widget.note.tags);
     titleController.addListener(_onTextChanged);
     bodyController.addListener(_onTextChanged);
   }
@@ -60,6 +72,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
       titleController.text = widget.note.title;
       bodyController.text = widget.note.body;
       _priority = priorityFromString(widget.note.priority) ?? Priority.low;
+      _tags = List<String>.from(widget.note.tags);
       editable = false;
     });
   }
@@ -243,21 +256,47 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
-                      Icons.schedule_rounded,
-                      size: 14,
-                      color: colorScheme.onSurfaceVariant,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Created ${formatNoteDate(widget.note.created, includeTime: true)}',
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      formatNoteDate(widget.note.created, includeTime: true),
-                      style: theme.textTheme.labelMedium,
-                    ),
+                    if (widget.note.updatedAt != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.edit_calendar_rounded,
+                            size: 14,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Edited ${formatNoteDate(widget.note.updatedAt!, includeTime: true)}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Text(
                   'PRIORITY',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -271,6 +310,23 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
                   onChanged: (value) {
                     if (!editable) return;
                     setState(() => _priority = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'TAGS',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TagEditor(
+                  tags: _tags,
+                  enabled: editable,
+                  suggestions: context.read<NoteProvider>().allTags,
+                  onChanged: (tags) {
+                    if (!editable) return;
+                    setState(() => _tags = tags);
                   },
                 ),
                 const SizedBox(height: 16),
@@ -341,6 +397,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
       titleController.text.trim(),
       bodyController.text.trim(),
       _priority!.name,
+      tags: _tags,
     );
 
     ScaffoldMessenger.of(context).showSnackBar(

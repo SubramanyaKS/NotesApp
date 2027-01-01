@@ -13,6 +13,7 @@ class NoteProvider extends ChangeNotifier {
   String? _sortField;
   bool _sortAscending = true;
   String? _selectedPriority;
+  String? _selectedTag;
   bool _pinnedOnly = false;
   bool _isGridView = false;
 
@@ -33,14 +34,19 @@ class NoteProvider extends ChangeNotifier {
   String? get sortField => _sortField;
   bool get sortAscending => _sortAscending;
   String? get selectedPriority => _selectedPriority;
+  String? get selectedTag => _selectedTag;
   bool get pinnedOnly => _pinnedOnly;
   bool get isGridView => _isGridView;
   bool get hasActiveFilter =>
       _searchQuery.trim().isNotEmpty ||
       _selectedPriority != null ||
+      _selectedTag != null ||
       _pinnedOnly;
 
   String? get activeSortKey {
+    if (_sortField == 'updated') {
+      return _sortAscending ? 'Updated Asc' : 'Updated Desc';
+    }
     if (_sortField == 'title') {
       return _sortAscending ? 'Title Asc' : 'Title Desc';
     }
@@ -52,8 +58,25 @@ class NoteProvider extends ChangeNotifier {
 
   List<Note> get allNotes => _noteBox.values.toList();
 
+  List<String> get allTags {
+    final seen = <String, String>{};
+    for (final note in allNotes) {
+      for (final tag in note.tags) {
+        final trimmed = tag.trim();
+        if (trimmed.isNotEmpty) {
+          seen.putIfAbsent(trimmed.toLowerCase(), () => trimmed);
+        }
+      }
+    }
+    final tags = seen.values.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return tags;
+  }
+
   List<Note> get filteredNotes {
     final query = _searchQuery.trim().toLowerCase();
+    final selectedTagLower = _selectedTag?.toLowerCase();
+
     final List<Note> notes = allNotes.where((note) {
       if (_pinnedOnly && !note.pinned) {
         return false;
@@ -61,10 +84,19 @@ class NoteProvider extends ChangeNotifier {
       if (_selectedPriority != null && note.priority != _selectedPriority) {
         return false;
       }
+      if (selectedTagLower != null) {
+        final hasTag =
+            note.tags.any((t) => t.toLowerCase() == selectedTagLower);
+        if (!hasTag) {
+          return false;
+        }
+      }
       if (query.isNotEmpty) {
         final matchesTitle = note.title.toLowerCase().contains(query);
         final matchesBody = note.body.toLowerCase().contains(query);
-        if (!matchesTitle && !matchesBody) {
+        final matchesTag =
+            note.tags.any((t) => t.toLowerCase().contains(query));
+        if (!matchesTitle && !matchesBody && !matchesTag) {
           return false;
         }
       }
@@ -81,6 +113,9 @@ class NoteProvider extends ChangeNotifier {
       }
 
       switch (_sortField) {
+        case 'updated':
+          final cmp = a.lastModified.compareTo(b.lastModified);
+          return _sortAscending ? cmp : -cmp;
         case 'title':
           final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
           return _sortAscending ? cmp : -cmp;
@@ -112,6 +147,11 @@ class NoteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setTagFilter(String? tag) {
+    _selectedTag = tag;
+    notifyListeners();
+  }
+
   void togglePinnedOnly() {
     _pinnedOnly = !_pinnedOnly;
     if (_pinnedOnly) {
@@ -122,6 +162,7 @@ class NoteProvider extends ChangeNotifier {
 
   void clearFilters() {
     _selectedPriority = null;
+    _selectedTag = null;
     _pinnedOnly = false;
     notifyListeners();
   }
@@ -141,26 +182,48 @@ class NoteProvider extends ChangeNotifier {
       created: note.created,
       priority: note.priority,
       pinned: note.pinned,
+      updatedAt: note.updatedAt,
+      tags: note.tags,
     );
     _noteBox.add(restored);
     notifyListeners();
   }
 
-  void updateNote(int index, String title, String body, String priority) {
+  void updateNote(
+    int index,
+    String title,
+    String body,
+    String priority, {
+    List<String>? tags,
+  }) {
     if (index < 0 || index >= _noteBox.length) return;
     final note = _noteBox.getAt(index);
     if (note == null) return;
     note.title = title;
     note.body = body;
     note.priority = priority;
+    if (tags != null) {
+      note.tags = List<String>.from(tags);
+    }
+    note.updatedAt = DateTime.now();
     note.save();
     notifyListeners();
   }
 
-  void updateNoteByNote(Note note, String title, String body, String priority) {
+  void updateNoteByNote(
+    Note note,
+    String title,
+    String body,
+    String priority, {
+    List<String>? tags,
+  }) {
     note.title = title;
     note.body = body;
     note.priority = priority;
+    if (tags != null) {
+      note.tags = List<String>.from(tags);
+    }
+    note.updatedAt = DateTime.now();
     note.save();
     notifyListeners();
   }

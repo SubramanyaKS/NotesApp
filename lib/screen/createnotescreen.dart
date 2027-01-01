@@ -5,6 +5,7 @@ import 'package:notesapp/utils/priority.dart';
 import 'package:notesapp/widgets/custom_toast.dart';
 import 'package:notesapp/widgets/editor_stats_bar.dart';
 import 'package:notesapp/widgets/priority_selector.dart';
+import 'package:notesapp/widgets/tag_editor.dart';
 import 'package:provider/provider.dart';
 
 class CreateNoteScreen extends StatefulWidget {
@@ -20,10 +21,12 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
   final bodyController = TextEditingController();
   bool pinned = false;
   bool _isSaving = false;
+  List<String> _tags = [];
 
   bool get _hasUnsavedChanges =>
       titleController.text.trim().isNotEmpty ||
-      bodyController.text.trim().isNotEmpty;
+      bodyController.text.trim().isNotEmpty ||
+      _tags.isNotEmpty;
 
   @override
   void initState() {
@@ -144,6 +147,21 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
+                Text(
+                  'TAGS',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TagEditor(
+                  tags: _tags,
+                  suggestions: context.read<NoteProvider>().allTags,
+                  onChanged: (tags) {
+                    setState(() => _tags = tags);
+                  },
+                ),
+                const SizedBox(height: 16),
                 Divider(
                   height: 1,
                   color: colorScheme.outlineVariant.withValues(alpha: 0.6),
@@ -210,6 +228,7 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
       created: DateTime.now(),
       priority: _priority!.name,
       pinned: pinned,
+      tags: _tags,
     );
 
     provider.addNote(note);

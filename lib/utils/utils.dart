@@ -57,6 +57,7 @@ String formatNoteDate(DateTime date, {bool includeTime = false}) {
 }
 
 Map<String, String> sortOptions = {
+  'Updated Desc': 'Sort by Recently Updated',
   'Title Asc': 'Sort by Title (A–Z)',
   'Title Desc': 'Sort by Title (Z–A)',
   'Index Asc': 'Sort by Oldest First',

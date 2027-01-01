@@ -89,18 +89,28 @@ class NoteCard extends StatelessWidget {
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontSize: 13,
                           ),
-                          maxLines: 3,
+                          maxLines: note.tags.isNotEmpty ? 2 : 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
+                    if (note.tags.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: note.tags.take(2).map((tag) {
+                          return _TagPill(tag: tag, compact: true);
+                        }).toList(),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
                           child: Text(
-                            formatNoteDate(note.created),
+                            formatNoteDate(note.lastModified),
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontSize: 11,
                             ),
@@ -189,25 +199,42 @@ class NoteCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (note.tags.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: note.tags.take(3).map((tag) {
+                          return _TagPill(tag: tag);
+                        }).toList(),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.schedule_rounded,
-                              size: 14,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              formatNoteDate(note.created),
-                              style: theme.textTheme.labelMedium,
-                            ),
-                          ],
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: 14,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  note.updatedAt != null
+                                      ? 'Edited ${formatNoteDate(note.updatedAt!)}'
+                                      : formatNoteDate(note.created),
+                                  style: theme.textTheme.labelMedium,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
@@ -257,6 +284,41 @@ class NoteCard extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _TagPill extends StatelessWidget {
+  const _TagPill({
+    required this.tag,
+    this.compact = false,
+  });
+
+  final String tag;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 8,
+        vertical: compact ? 2 : 3,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.secondaryContainer.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        '#$tag',
+        style: theme.textTheme.labelMedium?.copyWith(
+          fontSize: compact ? 10 : 11,
+          color: colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }

@@ -115,7 +115,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         onSelected: (val) {
                           final noteProvider = context.read<NoteProvider>();
-                          if (val == 'Title Asc') {
+                          if (val == 'Updated Desc') {
+                            noteProvider.sortNotes('updated', false);
+                          } else if (val == 'Title Asc') {
                             noteProvider.sortNotes('title', true);
                           } else if (val == 'Title Desc') {
                             noteProvider.sortNotes('title', false);
@@ -242,50 +244,88 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 12),
               Consumer<NoteProvider>(
-                builder: (_, provider, __) => SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
+                builder: (_, provider, __) {
+                  final tags = provider.allTags;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _FilterChipButton(
-                        label: 'All',
-                        selected: provider.selectedPriority == null &&
-                            !provider.pinnedOnly,
-                        onTap: provider.clearFilters,
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _FilterChipButton(
+                              label: 'All',
+                              selected: provider.selectedPriority == null &&
+                                  provider.selectedTag == null &&
+                                  !provider.pinnedOnly,
+                              onTap: provider.clearFilters,
+                            ),
+                            const SizedBox(width: 8),
+                            _FilterChipButton(
+                              label: 'Pinned',
+                              icon: Icons.push_pin_rounded,
+                              selected: provider.pinnedOnly,
+                              onTap: provider.togglePinnedOnly,
+                            ),
+                            const SizedBox(width: 8),
+                            for (final priority in const [
+                              Priority.high,
+                              Priority.medium,
+                              Priority.low,
+                            ]) ...[
+                              _FilterChipButton(
+                                label: getPriorityStyle(
+                                  priority.name,
+                                  brightness: theme.brightness,
+                                ).label,
+                                dotColor: getPriorityStyle(
+                                  priority.name,
+                                  brightness: theme.brightness,
+                                ).accent,
+                                selected:
+                                    provider.selectedPriority == priority.name,
+                                onTap: () => provider.setPriorityFilter(
+                                  provider.selectedPriority == priority.name
+                                      ? null
+                                      : priority.name,
+                                ),
+                              ),
+                              if (priority != Priority.low)
+                                const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _FilterChipButton(
-                        label: 'Pinned',
-                        icon: Icons.push_pin_rounded,
-                        selected: provider.pinnedOnly,
-                        onTap: provider.togglePinnedOnly,
-                      ),
-                      const SizedBox(width: 8),
-                      for (final priority in const [
-                        Priority.high,
-                        Priority.medium,
-                        Priority.low,
-                      ]) ...[
-                        _FilterChipButton(
-                          label: getPriorityStyle(
-                            priority.name,
-                            brightness: theme.brightness,
-                          ).label,
-                          dotColor: getPriorityStyle(
-                            priority.name,
-                            brightness: theme.brightness,
-                          ).accent,
-                          selected: provider.selectedPriority == priority.name,
-                          onTap: () => provider.setPriorityFilter(
-                            provider.selectedPriority == priority.name
-                                ? null
-                                : priority.name,
+                      if (tags.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: tags.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final tag = entry.value;
+                              final isSelected =
+                                  provider.selectedTag?.toLowerCase() ==
+                                      tag.toLowerCase();
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  right: idx < tags.length - 1 ? 8 : 0,
+                                ),
+                                child: _FilterChipButton(
+                                  label: '#$tag',
+                                  selected: isSelected,
+                                  onTap: () => provider.setTagFilter(
+                                    isSelected ? null : tag,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
                           ),
                         ),
-                        if (priority != Priority.low) const SizedBox(width: 8),
                       ],
                     ],
-                  ),
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 16),
               Expanded(
@@ -472,6 +512,8 @@ class _HomeScreenState extends State<HomeScreen> {
       created: note.created,
       priority: note.priority,
       pinned: note.pinned,
+      updatedAt: note.updatedAt,
+      tags: note.tags,
     );
     provider.removeNote(note);
 
