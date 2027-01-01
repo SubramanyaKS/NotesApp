@@ -4,12 +4,13 @@ A clean, modern, and offline-first **Notes App** built with **Flutter**, **Provi
 
 ## Features
 
-- **Full CRUD Management**: Create, view, edit, and delete notes seamlessly.
+- **Full CRUD Management**: Create, view, edit, and delete notes seamlessly (from both the home screen and note details screen).
+- **Editor Safeguards & Utilities**: Unsaved-changes confirmation dialog (`PopScope`), cancel-edit mode, one-tap copy to clipboard, and live word & character counter.
 - **Priority Levels**: Assign `High`, `Medium`, or `Low` priority with accessible color-coded accents and badges.
 - **Pin Notes**: Pin important notes from the create/view screens or by long-pressing a card—pinned notes automatically stay at the top.
 - **Search & Filter Chips**: Real-time search across titles and bodies, plus quick filter chips (`All`, `Pinned`, `High`, `Medium`, `Low`).
-- **Sorting Options**: Sort notes by title (`A–Z` / `Z–A`) or creation order (`Oldest` / `Newest`).
-- **Grid & List Layouts**: Switch between a spacious list view and a compact 2-column grid view.
+- **Sorting Options**: Sort notes by title (`A–Z` / `Z–A`) or creation order (`Oldest` / `Newest`) with an active sort indicator and persisted preference.
+- **Grid & List Layouts**: Switch between a spacious list view and a compact 2-column grid view (persisted across restarts).
 - **Swipe-to-Delete with Undo**: Swipe notes left in list view to delete with an instant **UNDO** snackbar.
 - **Light & Dark Mode**: Material 3 light and dark themes with persisted theme preference stored in Hive.
 - **Offline-First Storage**: Fast, lightweight local persistence powered by Hive.
@@ -35,6 +36,7 @@ lib/
 │   └── utils.dart
 └── widgets/
     ├── custom_toast.dart
+    ├── editor_stats_bar.dart
     ├── note_card.dart
     └── priority_selector.dart
 test/
@@ -98,9 +100,12 @@ flutter test
 
 ### App Preferences (`settings` box)
 
-| Key         | Type     | Description                                  |
-|-------------|----------|----------------------------------------------|
-| `themeMode` | `String` | Saved theme preference (`light`/`dark`/`system`) |
+| Key             | Type     | Description                                       |
+|-----------------|----------|---------------------------------------------------|
+| `themeMode`     | `String` | Saved theme preference (`light`/`dark`/`system`)  |
+| `isGridView`    | `bool`   | Saved layout mode (`true` = grid, `false` = list) |
+| `sortField`     | `String` | Saved sort field (`title` or `index`)             |
+| `sortAscending` | `bool`   | Saved sort direction (`true` = asc, `false` = desc) |
 
 ## Screenshots
 
