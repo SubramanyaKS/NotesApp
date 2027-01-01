@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
 import 'package:notesapp/provider/theme_provider.dart';
 import 'package:notesapp/screen/createnotescreen.dart';
 import 'package:notesapp/screen/viewnote_screen.dart';
+import 'package:notesapp/utils/priority.dart';
 import 'package:notesapp/utils/utils.dart';
 import 'package:notesapp/widgets/note_card.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final searchController = TextEditingController();
   final FocusNode searchFocusNode = FocusNode();
   bool searchFocused = false;
+  bool isGridView = false;
 
   @override
   void initState() {
@@ -79,58 +82,41 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                       ),
+                      _HeaderActionButton(
+                        tooltip: isGridView
+                            ? 'Switch to list view'
+                            : 'Switch to grid view',
+                        icon: isGridView
+                            ? Icons.view_agenda_outlined
+                            : Icons.grid_view_rounded,
+                        onPressed: () {
+                          setState(() {
+                            isGridView = !isGridView;
+                          });
+                        },
+                      ),
+                      const SizedBox(width: 8),
                       Consumer<ThemeProvider>(
                         builder: (_, themeProvider, __) {
                           final isDark = theme.brightness == Brightness.dark;
-                          return IconButton(
+                          return _HeaderActionButton(
                             tooltip: isDark
                                 ? 'Switch to light mode'
                                 : 'Switch to dark mode',
-                            padding: EdgeInsets.zero,
+                            icon: isDark
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
                             onPressed: () =>
                                 themeProvider.toggleTheme(theme.brightness),
-                            icon: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: theme.cardColor,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: colorScheme.outlineVariant
-                                      .withValues(alpha: 0.6),
-                                ),
-                              ),
-                              child: Icon(
-                                isDark
-                                    ? Icons.light_mode_rounded
-                                    : Icons.dark_mode_rounded,
-                                size: 20,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
                           );
                         },
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       PopupMenuButton<String>(
                         tooltip: 'Sort',
+                        padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
-                        ),
-                        icon: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.6),
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.sort_rounded,
-                            size: 20,
-                            color: colorScheme.onSurface,
-                          ),
                         ),
                         onSelected: (val) {
                           final noteProvider = context.read<NoteProvider>();
@@ -158,6 +144,23 @@ class _HomeScreenState extends State<HomeScreen> {
                             );
                           }).toList();
                         },
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: theme.cardColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant
+                                  .withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.sort_rounded,
+                            size: 20,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
                       ),
                     ],
                   );
@@ -221,14 +224,60 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              Consumer<NoteProvider>(
+                builder: (_, provider, __) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _FilterChipButton(
+                        label: 'All',
+                        selected: provider.selectedPriority == null &&
+                            !provider.pinnedOnly,
+                        onTap: provider.clearFilters,
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipButton(
+                        label: 'Pinned',
+                        icon: Icons.push_pin_rounded,
+                        selected: provider.pinnedOnly,
+                        onTap: provider.togglePinnedOnly,
+                      ),
+                      const SizedBox(width: 8),
+                      for (final priority in const [
+                        Priority.high,
+                        Priority.medium,
+                        Priority.low,
+                      ]) ...[
+                        _FilterChipButton(
+                          label: getPriorityStyle(
+                            priority.name,
+                            brightness: theme.brightness,
+                          ).label,
+                          dotColor: getPriorityStyle(
+                            priority.name,
+                            brightness: theme.brightness,
+                          ).accent,
+                          selected: provider.selectedPriority == priority.name,
+                          onTap: () => provider.setPriorityFilter(
+                            provider.selectedPriority == priority.name
+                                ? null
+                                : priority.name,
+                          ),
+                        ),
+                        if (priority != Priority.low) const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Expanded(
                 child: Consumer<NoteProvider>(
                   builder: (_, provider, __) {
                     final notes = provider.filteredNotes;
                     if (notes.isEmpty) {
-                      final isSearching =
-                          provider.searchQuery.trim().isNotEmpty;
+                      final hasFilter = provider.hasActiveFilter;
                       return Center(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -243,8 +292,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
-                                  isSearching
-                                      ? Icons.search_off_rounded
+                                  hasFilter
+                                      ? Icons.filter_list_off_rounded
                                       : Icons.note_alt_outlined,
                                   size: 36,
                                   color: colorScheme.primary,
@@ -257,8 +306,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                isSearching
-                                    ? 'Try searching with a different keyword.'
+                                hasFilter
+                                    ? 'Try clearing your search or filter.'
                                     : 'Tap the button below to create your first note.',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium,
@@ -266,6 +315,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
+                      );
+                    }
+
+                    if (isGridView) {
+                      return GridView.builder(
+                        padding: const EdgeInsets.only(bottom: 92),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 0.92,
+                        ),
+                        itemCount: notes.length,
+                        itemBuilder: (context, index) {
+                          final note = notes[index];
+                          return GestureDetector(
+                            onLongPress: () => provider.pinNote(note),
+                            onTap: () => _openNote(context, note),
+                            child: NoteCard(note: note, isGrid: true),
+                          );
+                        },
                       );
                     }
 
@@ -289,15 +360,40 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             );
                           },
-                          child: GestureDetector(
-                            onLongPress: () => provider.pinNote(note),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ViewNoteScreen(note: note),
+                          child: Dismissible(
+                            key: ValueKey('note_${note.key ?? note.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              decoration: BoxDecoration(
+                                color: colorScheme.error,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: colorScheme.onError,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Delete',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: colorScheme.onError,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: NoteCard(note: note),
+                            onDismissed: (_) =>
+                                _handleSwipeDelete(context, provider, note),
+                            child: GestureDetector(
+                              onLongPress: () => provider.pinNote(note),
+                              onTap: () => _openNote(context, note),
+                              child: NoteCard(note: note),
+                            ),
                           ),
                         );
                       },
@@ -335,6 +431,164 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         tooltip: 'Create Note',
         child: const Icon(Icons.edit_outlined),
+      ),
+    );
+  }
+
+  void _openNote(BuildContext context, Note note) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ViewNoteScreen(note: note),
+      ),
+    );
+  }
+
+  void _handleSwipeDelete(
+    BuildContext context,
+    NoteProvider provider,
+    Note note,
+  ) {
+    final deletedCopy = Note(
+      id: note.id,
+      title: note.title,
+      body: note.body,
+      created: note.created,
+      priority: note.priority,
+      pinned: note.pinned,
+    );
+    provider.removeNote(note);
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        content: Text('Deleted "${deletedCopy.title}"'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () => provider.restoreNote(deletedCopy),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderActionButton extends StatelessWidget {
+  const _HeaderActionButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 20,
+            color: colorScheme.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChipButton extends StatelessWidget {
+  const _FilterChipButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.dotColor,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color? dotColor;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? colorScheme.primaryContainer : theme.cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 14,
+                color: selected
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 5),
+            ],
+            if (dotColor != null) ...[
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

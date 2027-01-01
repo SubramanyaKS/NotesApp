@@ -161,4 +161,34 @@ void main() {
       ['Flutter Basics', 'Flutter Advanced'],
     );
   });
+
+  test('Priority and pinned filters work and clear properly', () {
+    noteProvider.addNote(
+        createNote(id: 1, title: 'Urgent', priority: 'high', pinned: true));
+    noteProvider.addNote(
+        createNote(id: 2, title: 'Normal', priority: 'medium', pinned: false));
+    noteProvider.addNote(
+        createNote(id: 3, title: 'Later', priority: 'low', pinned: false));
+
+    noteProvider.setPriorityFilter('high');
+    expect(noteProvider.filteredNotes.map((n) => n.title).toList(), ['Urgent']);
+
+    noteProvider.togglePinnedOnly();
+    expect(noteProvider.filteredNotes.map((n) => n.title).toList(), ['Urgent']);
+
+    noteProvider.clearFilters();
+    expect(noteProvider.filteredNotes.length, 3);
+  });
+
+  test('restoreNote re-adds a deleted note copy', () {
+    final note = createNote(id: 42, title: 'Restore Me', priority: 'high');
+    noteProvider.addNote(note);
+    noteProvider.removeNote(note);
+    expect(noteProvider.allNotes, isEmpty);
+
+    noteProvider.restoreNote(note);
+    expect(noteProvider.allNotes.length, 1);
+    expect(noteProvider.allNotes.first.title, 'Restore Me');
+    expect(noteProvider.allNotes.first.priority, 'high');
+  });
 }

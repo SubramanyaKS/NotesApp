@@ -123,4 +123,77 @@ void main() {
     expect(find.byTooltip('Switch to dark mode'), findsOneWidget);
     expect(settingsBox.get('themeMode'), 'light');
   });
+
+  testWidgets('Filters notes by priority chip and toggles grid/list view',
+      (WidgetTester tester) async {
+    await noteBox.add(Note(
+      id: 1,
+      title: 'High Priority Task',
+      body: 'Urgent body',
+      created: DateTime(2025, 1, 1),
+      priority: 'high',
+      pinned: false,
+    ));
+    await noteBox.add(Note(
+      id: 2,
+      title: 'Low Priority Task',
+      body: 'Relaxed body',
+      created: DateTime(2025, 1, 2),
+      priority: 'low',
+      pinned: false,
+    ));
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    expect(find.text('High Priority Task'), findsOneWidget);
+    expect(find.text('Low Priority Task'), findsOneWidget);
+
+    await tester.tap(find.text('High').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('High Priority Task'), findsOneWidget);
+    expect(find.text('Low Priority Task'), findsNothing);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Low Priority Task'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Switch to grid view'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Switch to list view'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsNothing);
+  });
+
+  testWidgets('Swipe to delete removes note and UNDO restores it',
+      (WidgetTester tester) async {
+    await noteBox.add(Note(
+      id: 10,
+      title: 'Swipe Me',
+      body: 'Temporary note',
+      created: DateTime(2025, 1, 1),
+      priority: 'medium',
+      pinned: false,
+    ));
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Swipe Me'), findsOneWidget);
+
+    await tester.drag(find.byType(Dismissible), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Swipe Me'), findsNothing);
+    expect(find.text('UNDO'), findsOneWidget);
+
+    await tester.tap(find.text('UNDO'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Swipe Me'), findsOneWidget);
+  });
 }

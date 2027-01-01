@@ -7,6 +7,8 @@ class NoteProvider extends ChangeNotifier {
   String _searchQuery = '';
   String? _sortField;
   bool _sortAscending = true;
+  String? _selectedPriority;
+  bool _pinnedOnly = false;
 
   NoteProvider({Box<Note>? noteBox})
       : _noteBox = noteBox ?? Hive.box<Note>('notes');
@@ -14,18 +16,33 @@ class NoteProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String? get sortField => _sortField;
   bool get sortAscending => _sortAscending;
+  String? get selectedPriority => _selectedPriority;
+  bool get pinnedOnly => _pinnedOnly;
+  bool get hasActiveFilter =>
+      _searchQuery.trim().isNotEmpty ||
+      _selectedPriority != null ||
+      _pinnedOnly;
 
   List<Note> get allNotes => _noteBox.values.toList();
 
   List<Note> get filteredNotes {
     final query = _searchQuery.trim().toLowerCase();
-    final List<Note> notes = query.isEmpty
-        ? allNotes
-        : allNotes
-            .where((note) =>
-                note.title.toLowerCase().contains(query) ||
-                note.body.toLowerCase().contains(query))
-            .toList();
+    final List<Note> notes = allNotes.where((note) {
+      if (_pinnedOnly && !note.pinned) {
+        return false;
+      }
+      if (_selectedPriority != null && note.priority != _selectedPriority) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final matchesTitle = note.title.toLowerCase().contains(query);
+        final matchesBody = note.body.toLowerCase().contains(query);
+        if (!matchesTitle && !matchesBody) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
 
     notes.sort((a, b) {
       if (a.pinned != b.pinned) {
@@ -56,11 +73,44 @@ class NoteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setPriorityFilter(String? priority) {
+    _selectedPriority = priority;
+    _pinnedOnly = false;
+    notifyListeners();
+  }
+
+  void togglePinnedOnly() {
+    _pinnedOnly = !_pinnedOnly;
+    if (_pinnedOnly) {
+      _selectedPriority = null;
+    }
+    notifyListeners();
+  }
+
+  void clearFilters() {
+    _selectedPriority = null;
+    _pinnedOnly = false;
+    notifyListeners();
+  }
+
   void addNote(Note note) {
     debugPrint("Adding note: ${note.title}");
     _noteBox.add(note);
     notifyListeners();
     debugPrint("Note added successfully, total notes: ${allNotes.length}");
+  }
+
+  void restoreNote(Note note) {
+    final restored = Note(
+      id: note.id,
+      title: note.title,
+      body: note.body,
+      created: note.created,
+      priority: note.priority,
+      pinned: note.pinned,
+    );
+    _noteBox.add(restored);
+    notifyListeners();
   }
 
   void updateNote(int index, String title, String body, String priority) {
