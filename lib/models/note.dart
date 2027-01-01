@@ -16,12 +16,21 @@ class Note extends HiveObject {
   String priority;
   @HiveField(5)
   bool pinned;
+  @HiveField(6)
+  DateTime? updatedAt;
+  @HiveField(7, defaultValue: <String>[])
+  List<String> tags;
 
-  Note(
-      {required this.id,
-      required this.title,
-      required this.body,
-      required this.created,
-      required this.priority,
-      required this.pinned});
+  Note({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.created,
+    required this.priority,
+    required this.pinned,
+    this.updatedAt,
+    List<String>? tags,
+  }) : tags = List<String>.from(tags ?? const []);
+
+  DateTime get lastModified => updatedAt ?? created;
 }
