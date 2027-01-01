@@ -20,7 +20,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final searchController = TextEditingController();
   final FocusNode searchFocusNode = FocusNode();
   bool searchFocused = false;
-  bool isGridView = false;
 
   @override
   void initState() {
@@ -83,17 +82,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       _HeaderActionButton(
-                        tooltip: isGridView
+                        tooltip: provider.isGridView
                             ? 'Switch to list view'
                             : 'Switch to grid view',
-                        icon: isGridView
+                        icon: provider.isGridView
                             ? Icons.view_agenda_outlined
                             : Icons.grid_view_rounded,
-                        onPressed: () {
-                          setState(() {
-                            isGridView = !isGridView;
-                          });
-                        },
+                        onPressed: provider.toggleGridView,
                       ),
                       const SizedBox(width: 8),
                       Consumer<ThemeProvider>(
@@ -131,15 +126,36 @@ class _HomeScreenState extends State<HomeScreen> {
                           }
                         },
                         itemBuilder: (context) {
+                          final activeKey = provider.activeSortKey;
                           return sortOptions.entries.map((entry) {
+                            final isSelected = activeKey == entry.key;
                             return PopupMenuItem<String>(
                               value: entry.key,
-                              child: Text(
-                                entry.value,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurface,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      entry.value,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        color: isSelected
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurface,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isSelected) ...[
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      Icons.check_rounded,
+                                      size: 18,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ],
+                                ],
                               ),
                             );
                           }).toList();
@@ -318,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                     }
 
-                    if (isGridView) {
+                    if (provider.isGridView) {
                       return GridView.builder(
                         padding: const EdgeInsets.only(bottom: 92),
                         gridDelegate:

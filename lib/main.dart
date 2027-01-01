@@ -40,7 +40,10 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => NoteProvider(noteBox: noteBox),
+          create: (_) => NoteProvider(
+            noteBox: noteBox,
+            settingsBox: settingsBox,
+          ),
         ),
         ChangeNotifierProvider(
           create: (_) => ThemeProvider(settingsBox: settingsBox),

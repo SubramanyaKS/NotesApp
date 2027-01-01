@@ -191,4 +191,24 @@ void main() {
     expect(noteProvider.allNotes.first.title, 'Restore Me');
     expect(noteProvider.allNotes.first.priority, 'high');
   });
+
+  test('Persists grid view and sort preferences in settings box', () async {
+    final settingsBox = await Hive.openBox('settings_unit_test');
+    addTearDown(() async {
+      if (settingsBox.isOpen) {
+        await settingsBox.close();
+      }
+    });
+
+    final provider1 = NoteProvider(noteBox: noteBox, settingsBox: settingsBox);
+    expect(provider1.isGridView, isFalse);
+    expect(provider1.activeSortKey, isNull);
+
+    provider1.toggleGridView();
+    provider1.sortNotes('title', false);
+
+    final provider2 = NoteProvider(noteBox: noteBox, settingsBox: settingsBox);
+    expect(provider2.isGridView, isTrue);
+    expect(provider2.activeSortKey, 'Title Desc');
+  });
 }

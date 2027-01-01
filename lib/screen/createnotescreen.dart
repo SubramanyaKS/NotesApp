@@ -3,6 +3,7 @@ import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
 import 'package:notesapp/utils/priority.dart';
 import 'package:notesapp/widgets/custom_toast.dart';
+import 'package:notesapp/widgets/editor_stats_bar.dart';
 import 'package:notesapp/widgets/priority_selector.dart';
 import 'package:provider/provider.dart';
 
@@ -18,12 +19,56 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
   final titleController = TextEditingController();
   final bodyController = TextEditingController();
   bool pinned = false;
+  bool _isSaving = false;
+
+  bool get _hasUnsavedChanges =>
+      titleController.text.trim().isNotEmpty ||
+      bodyController.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    titleController.addListener(_onTextChanged);
+    bodyController.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    setState(() {});
+  }
 
   @override
   void dispose() {
+    titleController.removeListener(_onTextChanged);
+    bodyController.removeListener(_onTextChanged);
     titleController.dispose();
     bodyController.dispose();
     super.dispose();
+  }
+
+  Future<bool> _confirmDiscard(BuildContext context) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        title: const Text('Discard note?'),
+        content: const Text(
+          'You have unsaved text. Are you sure you want to leave without saving?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   @override
@@ -31,94 +76,108 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('New Note'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              tooltip: pinned ? 'Unpin Note' : 'Pin Note',
-              onPressed: () {
-                setState(() {
-                  pinned = !pinned;
-                });
-              },
-              icon: Icon(
-                pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                color:
-                    pinned ? colorScheme.primary : colorScheme.onSurfaceVariant,
+    return PopScope(
+      canPop: _isSaving || !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final shouldDiscard = await _confirmDiscard(context);
+        if (shouldDiscard && context.mounted) {
+          setState(() => _isSaving = true);
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('New Note'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: pinned ? 'Unpin Note' : 'Pin Note',
+                onPressed: () {
+                  setState(() {
+                    pinned = !pinned;
+                  });
+                },
+                icon: Icon(
+                  pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                  color: pinned
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: titleController,
-                textCapitalization: TextCapitalization.sentences,
-                style: theme.textTheme.headlineSmall,
-                decoration: InputDecoration(
-                  hintText: 'Title',
-                  hintStyle: theme.textTheme.headlineSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'PRIORITY',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  letterSpacing: 0.8,
-                ),
-              ),
-              const SizedBox(height: 10),
-              PrioritySelector(
-                selected: _priority,
-                onChanged: (value) {
-                  setState(() => _priority = value);
-                },
-              ),
-              const SizedBox(height: 16),
-              Divider(
-                height: 1,
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: bodyController,
+          ],
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextFormField(
+                  controller: titleController,
                   textCapitalization: TextCapitalization.sentences,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  style: theme.textTheme.bodyLarge,
+                  style: theme.textTheme.headlineSmall,
                   decoration: InputDecoration(
-                    hintText: 'Your note',
-                    hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                    hintText: 'Title',
+                    hintStyle: theme.textTheme.headlineSmall?.copyWith(
                       color:
-                          colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+                          colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                     ),
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                Text(
+                  'PRIORITY',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                PrioritySelector(
+                  selected: _priority,
+                  onChanged: (value) {
+                    setState(() => _priority = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                Divider(
+                  height: 1,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: bodyController,
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    style: theme.textTheme.bodyLarge,
+                    decoration: InputDecoration(
+                      hintText: 'Your note',
+                      hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.55),
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                EditorStatsBar(text: bodyController.text),
+              ],
+            ),
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Save Note',
-        onPressed: () => _saveNote(context),
-        child: const Icon(Icons.save),
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'Save Note',
+          onPressed: () => _saveNote(context),
+          child: const Icon(Icons.save),
+        ),
       ),
     );
   }
@@ -166,6 +225,7 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
         elevation: 0,
       ),
     );
+    setState(() => _isSaving = true);
     Navigator.pop(context);
   }
 }

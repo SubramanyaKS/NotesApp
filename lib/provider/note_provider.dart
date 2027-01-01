@@ -3,25 +3,52 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:notesapp/models/note.dart';
 
 class NoteProvider extends ChangeNotifier {
+  static const String _sortFieldKey = 'sortField';
+  static const String _sortAscendingKey = 'sortAscending';
+  static const String _isGridViewKey = 'isGridView';
+
   final Box<Note> _noteBox;
+  final Box? _settingsBox;
   String _searchQuery = '';
   String? _sortField;
   bool _sortAscending = true;
   String? _selectedPriority;
   bool _pinnedOnly = false;
+  bool _isGridView = false;
 
-  NoteProvider({Box<Note>? noteBox})
-      : _noteBox = noteBox ?? Hive.box<Note>('notes');
+  NoteProvider({Box<Note>? noteBox, Box? settingsBox})
+      : _noteBox = noteBox ?? Hive.box<Note>('notes'),
+        _settingsBox = settingsBox ??
+            (Hive.isBoxOpen('settings') ? Hive.box('settings') : null) {
+    _loadPreferences();
+  }
+
+  void _loadPreferences() {
+    _sortField = _settingsBox?.get(_sortFieldKey) as String?;
+    _sortAscending = (_settingsBox?.get(_sortAscendingKey) as bool?) ?? true;
+    _isGridView = (_settingsBox?.get(_isGridViewKey) as bool?) ?? false;
+  }
 
   String get searchQuery => _searchQuery;
   String? get sortField => _sortField;
   bool get sortAscending => _sortAscending;
   String? get selectedPriority => _selectedPriority;
   bool get pinnedOnly => _pinnedOnly;
+  bool get isGridView => _isGridView;
   bool get hasActiveFilter =>
       _searchQuery.trim().isNotEmpty ||
       _selectedPriority != null ||
       _pinnedOnly;
+
+  String? get activeSortKey {
+    if (_sortField == 'title') {
+      return _sortAscending ? 'Title Asc' : 'Title Desc';
+    }
+    if (_sortField == 'index') {
+      return _sortAscending ? 'Index Asc' : 'Index Desc';
+    }
+    return null;
+  }
 
   List<Note> get allNotes => _noteBox.values.toList();
 
@@ -66,6 +93,12 @@ class NoteProvider extends ChangeNotifier {
     });
 
     return notes;
+  }
+
+  void toggleGridView() {
+    _isGridView = !_isGridView;
+    _settingsBox?.put(_isGridViewKey, _isGridView);
+    notifyListeners();
   }
 
   void searchNotes(String query) {
@@ -155,6 +188,8 @@ class NoteProvider extends ChangeNotifier {
   void sortNotes(String field, bool ascending) {
     _sortField = field;
     _sortAscending = ascending;
+    _settingsBox?.put(_sortFieldKey, field);
+    _settingsBox?.put(_sortAscendingKey, ascending);
     notifyListeners();
   }
 }

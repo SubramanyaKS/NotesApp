@@ -196,4 +196,71 @@ void main() {
 
     expect(find.text('Swipe Me'), findsOneWidget);
   });
+
+  testWidgets('Shows discard dialog on unsaved note and live word count',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Create Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 words • 0 chars'), findsOneWidget);
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Your note'), 'Hello Flutter world');
+    await tester.pump();
+
+    expect(find.text('3 words • 19 chars'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard note?'), findsOneWidget);
+
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notes App'), findsOneWidget);
+  });
+
+  testWidgets('Cancel edit reverts changes and delete works from View screen',
+      (WidgetTester tester) async {
+    await noteBox.add(Note(
+      id: 99,
+      title: 'Original Title',
+      body: 'Original body text',
+      created: DateTime(2025, 1, 1),
+      priority: 'low',
+      pinned: false,
+    ));
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Original Title'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit Note'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Original Title'), 'Modified');
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Cancel Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Original Title'), findsOneWidget);
+    expect(find.byTooltip('Save Note'), findsNothing);
+
+    await tester.tap(find.byTooltip('Delete Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete note?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Notes Found'), findsOneWidget);
+  });
 }
