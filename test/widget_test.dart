@@ -303,4 +303,44 @@ void main() {
     expect(find.text('Project Spec'), findsOneWidget);
     expect(find.text('Personal Journal'), findsNothing);
   });
+
+  testWidgets('Archives a note, views it in Archive, and unarchives it',
+      (WidgetTester tester) async {
+    await noteBox.add(Note(
+      id: 77,
+      title: 'Tax Docs',
+      body: 'Receipts for 2026',
+      created: DateTime(2026, 1, 1),
+      priority: 'medium',
+      pinned: false,
+    ));
+
+    await tester.pumpWidget(MyApp(noteBox: noteBox));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tax Docs'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Archive Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tax Docs'), findsNothing);
+    expect(find.text('No Notes Found'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('View Archive'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Archive'), findsOneWidget);
+    expect(find.text('Tax Docs'), findsOneWidget);
+    expect(find.byTooltip('Create Note'), findsNothing);
+
+    await tester.tap(find.byTooltip('Unarchive Note'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Archived Notes'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to Notes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tax Docs'), findsOneWidget);
+  });
 }

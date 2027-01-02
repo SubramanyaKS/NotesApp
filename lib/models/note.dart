@@ -20,6 +20,8 @@ class Note extends HiveObject {
   DateTime? updatedAt;
   @HiveField(7, defaultValue: <String>[])
   List<String> tags;
+  @HiveField(8, defaultValue: false)
+  bool archived;
 
   Note({
     required this.id,
@@ -30,6 +32,7 @@ class Note extends HiveObject {
     required this.pinned,
     this.updatedAt,
     List<String>? tags,
+    this.archived = false,
   }) : tags = List<String>.from(tags ?? const []);
 
   DateTime get lastModified => updatedAt ?? created;

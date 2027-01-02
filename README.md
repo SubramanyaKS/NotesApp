@@ -12,7 +12,8 @@ A clean, modern, and offline-first **Notes App** built with **Flutter**, **Provi
 - **Sorting Options**: Sort notes by recently updated, title (`A–Z` / `Z–A`), or creation order (`Oldest` / `Newest`) with an active sort indicator and persisted preference.
 - **Last Edited Tracking**: Tracks both creation and last-modified timestamps (`updatedAt`) on every edited note.
 - **Grid & List Layouts**: Switch between a spacious list view and a compact 2-column grid view (persisted across restarts).
-- **Swipe-to-Delete with Undo**: Swipe notes left in list view to delete with an instant **UNDO** snackbar.
+- **Swipe Actions with Undo**: Swipe notes left to delete or swipe right to archive/unarchive in list view—both with an instant **UNDO** snackbar.
+- **Archive View**: Archive notes out of your main list (via swipe, card button, or details screen) and browse or restore them anytime from the dedicated Archive view.
 - **Light & Dark Mode**: Material 3 light and dark themes with persisted theme preference stored in Hive.
 - **Offline-First Storage**: Fast, lightweight local persistence powered by Hive.
 
@@ -27,19 +28,30 @@ lib/
 ├── provider/
 │   ├── note_provider.dart
 │   └── theme_provider.dart
+├── repositories/
+│   ├── note_repository.dart
+│   └── settings_repository.dart
 ├── screen/
 │   ├── homescreen.dart
 │   ├── createnotescreen.dart
 │   └── viewnote_screen.dart
 ├── utils/
+│   ├── feedback_helper.dart
+│   ├── note_query.dart
+│   ├── note_sort_option.dart
 │   ├── priority.dart
 │   ├── theme.dart
 │   └── utils.dart
 └── widgets/
     ├── custom_toast.dart
     ├── editor_stats_bar.dart
+    ├── empty_notes_state.dart
+    ├── home_header.dart
     ├── note_card.dart
+    ├── note_filter_bar.dart
+    ├── note_search_bar.dart
     ├── priority_selector.dart
+    ├── swipeable_note_tile.dart
     └── tag_editor.dart
 test/
 ├── notedata_test.dart
@@ -101,6 +113,7 @@ flutter test
 | `pinned`    | `bool`         | Whether the note is pinned               |
 | `updatedAt` | `DateTime?`    | Last edited timestamp (nullable)         |
 | `tags`      | `List<String>` | Custom category tags assigned to note    |
+| `archived`  | `bool`         | Whether the note is archived             |
 
 ### App Preferences (`settings` box)
 

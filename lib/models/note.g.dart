@@ -25,13 +25,14 @@ class NoteAdapter extends TypeAdapter<Note> {
       pinned: fields[5] as bool,
       updatedAt: fields[6] as DateTime?,
       tags: fields[7] == null ? [] : (fields[7] as List?)?.cast<String>(),
+      archived: fields[8] == null ? false : fields[8] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, Note obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -47,7 +48,9 @@ class NoteAdapter extends TypeAdapter<Note> {
       ..writeByte(6)
       ..write(obj.updatedAt)
       ..writeByte(7)
-      ..write(obj.tags);
+      ..write(obj.tags)
+      ..writeByte(8)
+      ..write(obj.archived);
   }
 
   @override

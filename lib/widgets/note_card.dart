@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:notesapp/models/note.dart';
-import 'package:notesapp/provider/note_provider.dart';
 import 'package:notesapp/utils/utils.dart';
-import 'package:provider/provider.dart';
 
 class NoteCard extends StatelessWidget {
   const NoteCard({
     super.key,
     required this.note,
     this.isGrid = false,
+    this.onArchiveToggle,
+    this.onDelete,
   });
 
   final Note note;
   final bool isGrid;
+  final VoidCallback? onArchiveToggle;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -63,21 +65,42 @@ class NoteCard extends StatelessWidget {
                             ),
                           ),
                         ],
-                        IconButton(
-                          tooltip: 'Delete Note',
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
+                        if (onArchiveToggle != null)
+                          IconButton(
+                            tooltip: note.archived
+                                ? 'Unarchive Note'
+                                : 'Archive Note',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            icon: Icon(
+                              note.archived
+                                  ? Icons.unarchive_outlined
+                                  : Icons.archive_outlined,
+                              color: colorScheme.onSurfaceVariant,
+                              size: 18,
+                            ),
+                            onPressed: onArchiveToggle,
                           ),
-                          icon: Icon(
-                            Icons.delete_outline_rounded,
-                            color: colorScheme.error,
-                            size: 18,
+                        if (onDelete != null)
+                          IconButton(
+                            tooltip: 'Delete Note',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              color: colorScheme.error,
+                              size: 18,
+                            ),
+                            onPressed: onDelete,
                           ),
-                          onPressed: () => _confirmDelete(context),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -172,21 +195,42 @@ class NoteCard extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(width: 2),
-                        IconButton(
-                          tooltip: 'Delete Note',
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 32,
-                            minHeight: 32,
+                        if (onArchiveToggle != null)
+                          IconButton(
+                            tooltip: note.archived
+                                ? 'Unarchive Note'
+                                : 'Archive Note',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: Icon(
+                              note.archived
+                                  ? Icons.unarchive_outlined
+                                  : Icons.archive_outlined,
+                              color: colorScheme.onSurfaceVariant,
+                              size: 20,
+                            ),
+                            onPressed: onArchiveToggle,
                           ),
-                          icon: Icon(
-                            Icons.delete_outline_rounded,
-                            color: colorScheme.error,
-                            size: 20,
+                        if (onDelete != null)
+                          IconButton(
+                            tooltip: 'Delete Note',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              color: colorScheme.error,
+                              size: 20,
+                            ),
+                            onPressed: onDelete,
                           ),
-                          onPressed: () => _confirmDelete(context),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -249,41 +293,6 @@ class NoteCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  void _confirmDelete(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Text('Delete note?'),
-          content: Text(
-            '"${note.title}" will be permanently deleted and cannot be recovered.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: colorScheme.error,
-                foregroundColor: colorScheme.onError,
-              ),
-              onPressed: () {
-                context.read<NoteProvider>().removeNote(note);
-                Navigator.of(dialogContext).pop();
-              },
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
     );
   }
 }

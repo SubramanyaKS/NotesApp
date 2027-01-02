@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
+import 'package:notesapp/repositories/note_repository.dart';
+import 'package:notesapp/repositories/settings_repository.dart';
+import 'package:notesapp/utils/note_sort_option.dart';
 
 void main() {
   late Directory tempDir;
@@ -17,7 +20,7 @@ void main() {
       Hive.registerAdapter(NoteAdapter());
     }
     noteBox = await Hive.openBox<Note>('notes');
-    noteProvider = NoteProvider(noteBox: noteBox);
+    noteProvider = NoteProvider(noteRepository: HiveNoteRepository(noteBox));
   });
 
   tearDown(() async {
@@ -200,16 +203,22 @@ void main() {
       }
     });
 
-    final provider1 = NoteProvider(noteBox: noteBox, settingsBox: settingsBox);
+    final provider1 = NoteProvider(
+      noteRepository: HiveNoteRepository(noteBox),
+      settingsRepository: HiveSettingsRepository(settingsBox),
+    );
     expect(provider1.isGridView, isFalse);
-    expect(provider1.activeSortKey, isNull);
+    expect(provider1.sortOption, isNull);
 
     provider1.toggleGridView();
     provider1.sortNotes('title', false);
 
-    final provider2 = NoteProvider(noteBox: noteBox, settingsBox: settingsBox);
+    final provider2 = NoteProvider(
+      noteRepository: HiveNoteRepository(noteBox),
+      settingsRepository: HiveSettingsRepository(settingsBox),
+    );
     expect(provider2.isGridView, isTrue);
-    expect(provider2.activeSortKey, 'Title Desc');
+    expect(provider2.sortOption, NoteSortOption.titleDesc);
   });
 
   test('Updates updatedAt timestamp and sorts by Recently Updated', () {
@@ -278,5 +287,34 @@ void main() {
       noteProvider.filteredNotes.map((n) => n.title).toList(),
       ['Groceries'],
     );
+  });
+
+  test('Archives and unarchives notes with separate active and archive views',
+      () {
+    final note1 = createNote(id: 1, title: 'Active Note', pinned: true);
+    final note2 = createNote(id: 2, title: 'Old Note');
+    noteProvider.addNote(note1);
+    noteProvider.addNote(note2);
+
+    noteProvider.archiveNote(note1);
+    expect(note1.archived, isTrue);
+    expect(note1.pinned, isFalse);
+    expect(noteProvider.activeCount, 1);
+    expect(noteProvider.archivedCount, 1);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Old Note'],
+    );
+
+    noteProvider.toggleShowArchived();
+    expect(noteProvider.showArchived, isTrue);
+    expect(
+      noteProvider.filteredNotes.map((n) => n.title).toList(),
+      ['Active Note'],
+    );
+
+    noteProvider.unarchiveNote(note1);
+    expect(noteProvider.archivedCount, 0);
+    expect(noteProvider.activeCount, 2);
   });
 }
