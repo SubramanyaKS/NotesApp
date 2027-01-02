@@ -121,12 +121,15 @@ flutter test
 |-----------------|----------|---------------------------------------------------|
 | `themeMode`     | `String` | Saved theme preference (`light`/`dark`/`system`)  |
 | `isGridView`    | `bool`   | Saved layout mode (`true` = grid, `false` = list) |
-| `sortField`     | `String` | Saved sort field (`title` or `index`)             |
+| `sortField`     | `String` | Saved sort field (`updated`, `title`, or `index`) |
 | `sortAscending` | `bool`   | Saved sort direction (`true` = asc, `false` = desc) |
 
-## Screenshots
+## Documentation
 
-Application screenshots can be viewed in the [Screenshot Section](SCREENSHOT.md).
+- [Architecture Guide](ARCHITECTURE.md) — Layered design, SOLID principles, and data flow
+- [Changelog](CHANGELOG.md) — Version history and release notes
+- [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards for contributors
+- [Screenshots](SCREENSHOT.md) — Application screenshots
 
 ## Packages Used
 
