@@ -3,6 +3,8 @@ import 'package:hive_flutter/adapters.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
 import 'package:notesapp/provider/theme_provider.dart';
+import 'package:notesapp/repositories/note_repository.dart';
+import 'package:notesapp/repositories/settings_repository.dart';
 import 'package:notesapp/screen/homescreen.dart';
 import 'package:notesapp/utils/theme.dart';
 import 'package:provider/provider.dart';
@@ -32,21 +34,46 @@ void main() async {
 class MyApp extends StatelessWidget {
   final Box<Note>? noteBox;
   final Box? settingsBox;
+  final NoteRepository? noteRepository;
+  final SettingsRepository? settingsRepository;
 
-  const MyApp({super.key, this.noteBox, this.settingsBox});
+  const MyApp({
+    super.key,
+    this.noteBox,
+    this.settingsBox,
+    this.noteRepository,
+    this.settingsRepository,
+  });
+
+  NoteRepository _resolveNoteRepository() {
+    if (noteRepository != null) return noteRepository!;
+    return HiveNoteRepository(noteBox ?? Hive.box<Note>('notes'));
+  }
+
+  SettingsRepository? _resolveSettingsRepository() {
+    if (settingsRepository != null) return settingsRepository;
+    final box = settingsBox ??
+        (Hive.isBoxOpen('settings') ? Hive.box('settings') : null);
+    return box != null ? HiveSettingsRepository(box) : null;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final resolvedNotesRepo = _resolveNoteRepository();
+    final resolvedSettingsRepo = _resolveSettingsRepository();
+
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
           create: (_) => NoteProvider(
-            noteBox: noteBox,
-            settingsBox: settingsBox,
+            noteRepository: resolvedNotesRepo,
+            settingsRepository: resolvedSettingsRepo,
           ),
         ),
         ChangeNotifierProvider(
-          create: (_) => ThemeProvider(settingsBox: settingsBox),
+          create: (_) => ThemeProvider(
+            settingsRepository: resolvedSettingsRepo,
+          ),
         ),
       ],
       child: Consumer<ThemeProvider>(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
+import 'package:notesapp/utils/feedback_helper.dart';
 import 'package:notesapp/utils/priority.dart';
-import 'package:notesapp/widgets/custom_toast.dart';
 import 'package:notesapp/widgets/editor_stats_bar.dart';
 import 'package:notesapp/widgets/priority_selector.dart';
 import 'package:notesapp/widgets/tag_editor.dart';
@@ -48,30 +48,13 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
     super.dispose();
   }
 
-  Future<bool> _confirmDiscard(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        title: const Text('Discard note?'),
-        content: const Text(
+  Future<bool> _confirmDiscard(BuildContext context) {
+    return FeedbackHelper.confirmDiscard(
+      context,
+      title: 'Discard note?',
+      message:
           'You have unsaved text. Are you sure you want to leave without saving?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
     );
-    return result ?? false;
   }
 
   @override
@@ -204,17 +187,11 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
     if (titleController.text.trim().isEmpty ||
         bodyController.text.trim().isEmpty ||
         _priority == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: CustomToast(
-            message: 'Please complete all fields',
-            color: Color(0xFFD32F2F),
-            icons: Icons.warning_rounded,
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-        ),
+      FeedbackHelper.showToast(
+        context,
+        message: 'Please complete all fields',
+        color: const Color(0xFFD32F2F),
+        icon: Icons.warning_rounded,
       );
       return;
     }
@@ -232,17 +209,11 @@ class _CreateNoteScreenState extends State<CreateNoteScreen> {
     );
 
     provider.addNote(note);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: CustomToast(
-          message: 'Note saved',
-          color: Color(0xFF2E7D32),
-          icons: Icons.check_circle_rounded,
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+    FeedbackHelper.showToast(
+      context,
+      message: 'Note saved',
+      color: const Color(0xFF2E7D32),
+      icon: Icons.check_circle_rounded,
     );
     setState(() => _isSaving = true);
     Navigator.pop(context);

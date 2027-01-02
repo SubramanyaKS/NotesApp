@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:notesapp/models/note.dart';
 import 'package:notesapp/provider/note_provider.dart';
+import 'package:notesapp/utils/feedback_helper.dart';
 import 'package:notesapp/utils/priority.dart';
 import 'package:notesapp/utils/utils.dart';
-import 'package:notesapp/widgets/custom_toast.dart';
 import 'package:notesapp/widgets/editor_stats_bar.dart';
 import 'package:notesapp/widgets/priority_selector.dart';
 import 'package:notesapp/widgets/tag_editor.dart';
@@ -22,6 +22,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
   final titleController = TextEditingController();
   final bodyController = TextEditingController();
   bool editable = false;
+  
   bool _isSaving = false;
   late bool _pinned;
   late List<String> _tags;
@@ -77,84 +78,51 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
     });
   }
 
-  Future<bool> _confirmDiscard(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        title: const Text('Discard changes?'),
-        content: const Text(
+  Future<bool> _confirmDiscard(BuildContext context) {
+    return FeedbackHelper.confirmDiscard(
+      context,
+      title: 'Discard changes?',
+      message:
           'You have unsaved edits. Are you sure you want to leave without saving?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
     );
-    return result ?? false;
   }
 
   Future<void> _copyNote(BuildContext context) async {
     final content = '${titleController.text}\n\n${bodyController.text}'.trim();
     await Clipboard.setData(ClipboardData(text: content));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: CustomToast(
-          message: 'Copied to clipboard',
-          color: Color(0xFF2E7D32),
-          icons: Icons.check_circle_rounded,
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+    FeedbackHelper.showToast(
+      context,
+      message: 'Copied to clipboard',
+      color: const Color(0xFF2E7D32),
+      icon: Icons.check_circle_rounded,
     );
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
-    final colorScheme = Theme.of(context).colorScheme;
-    final shouldDelete = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        title: const Text('Delete note?'),
-        content: Text(
-          '"${widget.note.title}" will be permanently deleted and cannot be recovered.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+    final shouldDelete =
+        await FeedbackHelper.confirmDelete(context, widget.note.title);
 
-    if (shouldDelete == true && context.mounted) {
+    if (shouldDelete && context.mounted) {
       context.read<NoteProvider>().removeNote(widget.note);
       setState(() => _isSaving = true);
       Navigator.of(context).pop();
     }
+  }
+
+  void _toggleArchive(BuildContext context) {
+    final provider = context.read<NoteProvider>();
+    final wasArchived = widget.note.archived;
+    provider.toggleArchive(widget.note);
+
+    FeedbackHelper.showToast(
+      context,
+      message: wasArchived ? 'Note unarchived' : 'Note archived',
+      color: const Color(0xFF00897B),
+      icon: wasArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
+    );
+    setState(() => _isSaving = true);
+    Navigator.of(context).pop();
   }
 
   @override
@@ -178,6 +146,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
           actions: [
             IconButton(
               tooltip: 'Copy Note',
+              visualDensity: VisualDensity.compact,
               onPressed: () => _copyNote(context),
               icon: Icon(
                 Icons.copy_rounded,
@@ -185,23 +154,40 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
+            if (!widget.note.archived)
+              IconButton(
+                tooltip: _pinned ? 'Unpin Note' : 'Pin Note',
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  context.read<NoteProvider>().pinNote(widget.note);
+                  setState(() {
+                    _pinned = widget.note.pinned;
+                  });
+                },
+                icon: Icon(
+                  _pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                  color: _pinned
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
             IconButton(
-              tooltip: _pinned ? 'Unpin Note' : 'Pin Note',
-              onPressed: () {
-                context.read<NoteProvider>().pinNote(widget.note);
-                setState(() {
-                  _pinned = widget.note.pinned;
-                });
-              },
+              tooltip:
+                  widget.note.archived ? 'Unarchive Note' : 'Archive Note',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _toggleArchive(context),
               icon: Icon(
-                _pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                color:
-                    _pinned ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                widget.note.archived
+                    ? Icons.unarchive_outlined
+                    : Icons.archive_outlined,
+                size: 21,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
             if (editable)
               IconButton(
                 tooltip: 'Cancel Edit',
+                visualDensity: VisualDensity.compact,
                 onPressed: _cancelEditing,
                 icon: Icon(
                   Icons.close_rounded,
@@ -211,6 +197,7 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
             else
               IconButton(
                 tooltip: 'Edit Note',
+                visualDensity: VisualDensity.compact,
                 onPressed: () {
                   setState(() {
                     editable = true;
@@ -222,9 +209,10 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.only(right: 4),
               child: IconButton(
                 tooltip: 'Delete Note',
+                visualDensity: VisualDensity.compact,
                 onPressed: () => _confirmDelete(context),
                 icon: Icon(
                   Icons.delete_outline_rounded,
@@ -377,17 +365,11 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
     if (titleController.text.trim().isEmpty ||
         bodyController.text.trim().isEmpty ||
         _priority == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: CustomToast(
-            message: 'Please complete all fields',
-            color: Color(0xFFD32F2F),
-            icons: Icons.warning_rounded,
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-        ),
+      FeedbackHelper.showToast(
+        context,
+        message: 'Please complete all fields',
+        color: const Color(0xFFD32F2F),
+        icon: Icons.warning_rounded,
       );
       return;
     }
@@ -400,17 +382,11 @@ class _ViewNoteScreenState extends State<ViewNoteScreen> {
       tags: _tags,
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: CustomToast(
-          message: 'Changes saved',
-          color: Color(0xFF2E7D32),
-          icons: Icons.check_circle_rounded,
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+    FeedbackHelper.showToast(
+      context,
+      message: 'Changes saved',
+      color: const Color(0xFF2E7D32),
+      icon: Icons.check_circle_rounded,
     );
     setState(() => _isSaving = true);
     Navigator.pop(context);

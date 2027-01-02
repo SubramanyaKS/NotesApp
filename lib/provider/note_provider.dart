@@ -1,139 +1,115 @@
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:notesapp/models/note.dart';
+import 'package:notesapp/repositories/note_repository.dart';
+import 'package:notesapp/repositories/settings_repository.dart';
+import 'package:notesapp/utils/note_query.dart';
+import 'package:notesapp/utils/note_sort_option.dart';
 
 class NoteProvider extends ChangeNotifier {
   static const String _sortFieldKey = 'sortField';
   static const String _sortAscendingKey = 'sortAscending';
   static const String _isGridViewKey = 'isGridView';
 
-  final Box<Note> _noteBox;
-  final Box? _settingsBox;
+  final NoteRepository _noteRepository;
+  final SettingsRepository? _settingsRepository;
+
   String _searchQuery = '';
-  String? _sortField;
-  bool _sortAscending = true;
+  NoteSortOption? _sortOption;
   String? _selectedPriority;
   String? _selectedTag;
   bool _pinnedOnly = false;
   bool _isGridView = false;
+  bool _showArchived = false;
 
-  NoteProvider({Box<Note>? noteBox, Box? settingsBox})
-      : _noteBox = noteBox ?? Hive.box<Note>('notes'),
-        _settingsBox = settingsBox ??
-            (Hive.isBoxOpen('settings') ? Hive.box('settings') : null) {
+  NoteProvider({
+    required NoteRepository noteRepository,
+    SettingsRepository? settingsRepository,
+  })  : _noteRepository = noteRepository,
+        _settingsRepository = settingsRepository {
     _loadPreferences();
   }
 
   void _loadPreferences() {
-    _sortField = _settingsBox?.get(_sortFieldKey) as String?;
-    _sortAscending = (_settingsBox?.get(_sortAscendingKey) as bool?) ?? true;
-    _isGridView = (_settingsBox?.get(_isGridViewKey) as bool?) ?? false;
+    final field = _settingsRepository?.get<String>(_sortFieldKey);
+    final ascending = _settingsRepository?.get<bool>(_sortAscendingKey) ?? true;
+    _sortOption = NoteSortOption.fromField(field, ascending);
+    _isGridView = _settingsRepository?.get<bool>(_isGridViewKey) ?? false;
   }
 
   String get searchQuery => _searchQuery;
-  String? get sortField => _sortField;
-  bool get sortAscending => _sortAscending;
+  NoteSortOption? get sortOption => _sortOption;
+  String? get sortField => _sortOption?.field;
+  bool get sortAscending => _sortOption?.ascending ?? true;
   String? get selectedPriority => _selectedPriority;
   String? get selectedTag => _selectedTag;
   bool get pinnedOnly => _pinnedOnly;
   bool get isGridView => _isGridView;
-  bool get hasActiveFilter =>
-      _searchQuery.trim().isNotEmpty ||
-      _selectedPriority != null ||
-      _selectedTag != null ||
-      _pinnedOnly;
+  bool get showArchived => _showArchived;
 
-  String? get activeSortKey {
-    if (_sortField == 'updated') {
-      return _sortAscending ? 'Updated Asc' : 'Updated Desc';
-    }
-    if (_sortField == 'title') {
-      return _sortAscending ? 'Title Asc' : 'Title Desc';
-    }
-    if (_sortField == 'index') {
-      return _sortAscending ? 'Index Asc' : 'Index Desc';
-    }
-    return null;
-  }
+  NoteQuery get _currentQuery => NoteQuery(
+        searchQuery: _searchQuery,
+        priority: _selectedPriority,
+        tag: _selectedTag,
+        pinnedOnly: _pinnedOnly,
+        sortOption: _sortOption,
+      );
 
-  List<Note> get allNotes => _noteBox.values.toList();
+  bool get hasActiveFilter => _currentQuery.hasActiveFilter;
 
-  List<String> get allTags {
-    final seen = <String, String>{};
-    for (final note in allNotes) {
-      for (final tag in note.tags) {
-        final trimmed = tag.trim();
-        if (trimmed.isNotEmpty) {
-          seen.putIfAbsent(trimmed.toLowerCase(), () => trimmed);
-        }
-      }
-    }
-    final tags = seen.values.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return tags;
-  }
+  List<Note> get allNotes => _noteRepository.getAll();
+  List<Note> get activeNotes => allNotes.where((n) => !n.archived).toList();
+  List<Note> get archivedNotes => allNotes.where((n) => n.archived).toList();
+  int get activeCount => activeNotes.length;
+  int get archivedCount => archivedNotes.length;
 
-  List<Note> get filteredNotes {
-    final query = _searchQuery.trim().toLowerCase();
-    final selectedTagLower = _selectedTag?.toLowerCase();
+  List<Note> get _scopedNotes => _showArchived ? archivedNotes : activeNotes;
 
-    final List<Note> notes = allNotes.where((note) {
-      if (_pinnedOnly && !note.pinned) {
-        return false;
-      }
-      if (_selectedPriority != null && note.priority != _selectedPriority) {
-        return false;
-      }
-      if (selectedTagLower != null) {
-        final hasTag =
-            note.tags.any((t) => t.toLowerCase() == selectedTagLower);
-        if (!hasTag) {
-          return false;
-        }
-      }
-      if (query.isNotEmpty) {
-        final matchesTitle = note.title.toLowerCase().contains(query);
-        final matchesBody = note.body.toLowerCase().contains(query);
-        final matchesTag =
-            note.tags.any((t) => t.toLowerCase().contains(query));
-        if (!matchesTitle && !matchesBody && !matchesTag) {
-          return false;
-        }
-      }
-      return true;
-    }).toList();
+  List<String> get allTags => NoteQuery.extractUniqueTags(_scopedNotes);
 
-    notes.sort((a, b) {
-      if (a.pinned != b.pinned) {
-        return a.pinned ? -1 : 1;
-      }
-
-      if (_sortField == null) {
-        return 0;
-      }
-
-      switch (_sortField) {
-        case 'updated':
-          final cmp = a.lastModified.compareTo(b.lastModified);
-          return _sortAscending ? cmp : -cmp;
-        case 'title':
-          final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
-          return _sortAscending ? cmp : -cmp;
-        case 'index':
-          final cmp = a.id.compareTo(b.id);
-          return _sortAscending ? cmp : -cmp;
-        default:
-          return 0;
-      }
-    });
-
-    return notes;
-  }
+  List<Note> get filteredNotes => _currentQuery.apply(_scopedNotes);
 
   void toggleGridView() {
     _isGridView = !_isGridView;
-    _settingsBox?.put(_isGridViewKey, _isGridView);
+    _settingsRepository?.put(_isGridViewKey, _isGridView);
     notifyListeners();
+  }
+
+  void toggleShowArchived() {
+    _showArchived = !_showArchived;
+    _selectedPriority = null;
+    _selectedTag = null;
+    _pinnedOnly = false;
+    notifyListeners();
+  }
+
+  void setShowArchived(bool value) {
+    if (_showArchived == value) return;
+    _showArchived = value;
+    _selectedPriority = null;
+    _selectedTag = null;
+    _pinnedOnly = false;
+    notifyListeners();
+  }
+
+  void archiveNote(Note note) {
+    note.archived = true;
+    note.pinned = false;
+    _noteRepository.update(note);
+    notifyListeners();
+  }
+
+  void unarchiveNote(Note note) {
+    note.archived = false;
+    _noteRepository.update(note);
+    notifyListeners();
+  }
+
+  void toggleArchive(Note note) {
+    if (note.archived) {
+      unarchiveNote(note);
+    } else {
+      archiveNote(note);
+    }
   }
 
   void searchNotes(String query) {
@@ -169,7 +145,7 @@ class NoteProvider extends ChangeNotifier {
 
   void addNote(Note note) {
     debugPrint("Adding note: ${note.title}");
-    _noteBox.add(note);
+    _noteRepository.add(note);
     notifyListeners();
     debugPrint("Note added successfully, total notes: ${allNotes.length}");
   }
@@ -184,8 +160,9 @@ class NoteProvider extends ChangeNotifier {
       pinned: note.pinned,
       updatedAt: note.updatedAt,
       tags: note.tags,
+      archived: note.archived,
     );
-    _noteBox.add(restored);
+    _noteRepository.add(restored);
     notifyListeners();
   }
 
@@ -196,8 +173,7 @@ class NoteProvider extends ChangeNotifier {
     String priority, {
     List<String>? tags,
   }) {
-    if (index < 0 || index >= _noteBox.length) return;
-    final note = _noteBox.getAt(index);
+    final note = _noteRepository.getAt(index);
     if (note == null) return;
     note.title = title;
     note.body = body;
@@ -206,7 +182,7 @@ class NoteProvider extends ChangeNotifier {
       note.tags = List<String>.from(tags);
     }
     note.updatedAt = DateTime.now();
-    note.save();
+    _noteRepository.update(note);
     notifyListeners();
   }
 
@@ -224,35 +200,36 @@ class NoteProvider extends ChangeNotifier {
       note.tags = List<String>.from(tags);
     }
     note.updatedAt = DateTime.now();
-    note.save();
+    _noteRepository.update(note);
     notifyListeners();
   }
 
   void removeNoteAt(int index) {
-    if (index < 0 || index >= _noteBox.length) return;
-    _noteBox.deleteAt(index);
+    _noteRepository.deleteAt(index);
     notifyListeners();
   }
 
   void removeNote(Note note) {
-    final key = note.key;
-    if (key != null && _noteBox.containsKey(key)) {
-      _noteBox.delete(key);
-      notifyListeners();
-    }
+    _noteRepository.delete(note);
+    notifyListeners();
   }
 
   void pinNote(Note note) {
     note.pinned = !note.pinned;
-    note.save();
+    _noteRepository.update(note);
+    notifyListeners();
+  }
+
+  void setSortOption(NoteSortOption option) {
+    _sortOption = option;
+    _settingsRepository?.put(_sortFieldKey, option.field);
+    _settingsRepository?.put(_sortAscendingKey, option.ascending);
     notifyListeners();
   }
 
   void sortNotes(String field, bool ascending) {
-    _sortField = field;
-    _sortAscending = ascending;
-    _settingsBox?.put(_sortFieldKey, field);
-    _settingsBox?.put(_sortAscendingKey, ascending);
-    notifyListeners();
+    final option = NoteSortOption.fromField(field, ascending);
+    if (option == null) return;
+    setSortOption(option);
   }
 }

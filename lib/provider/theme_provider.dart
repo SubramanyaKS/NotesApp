@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:notesapp/repositories/settings_repository.dart';
 
 class ThemeProvider extends ChangeNotifier {
   static const String _themeModeKey = 'themeMode';
 
-  final Box? _settingsBox;
-  ThemeMode _themeMode;
+  final SettingsRepository? _settingsRepository;
+  ThemeMode _themeMode = ThemeMode.system;
 
-  ThemeProvider({Box? settingsBox})
-      : _settingsBox = settingsBox ??
-            (Hive.isBoxOpen('settings') ? Hive.box('settings') : null),
-        _themeMode = ThemeMode.system {
+  ThemeProvider({SettingsRepository? settingsRepository})
+      : _settingsRepository = settingsRepository {
     _loadThemeMode();
   }
 
   ThemeMode get themeMode => _themeMode;
 
   void _loadThemeMode() {
-    final stored = _settingsBox?.get(_themeModeKey) as String?;
+    final stored = _settingsRepository?.get<String>(_themeModeKey);
     if (stored == 'dark') {
       _themeMode = ThemeMode.dark;
     } else if (stored == 'light') {
@@ -30,7 +28,7 @@ class ThemeProvider extends ChangeNotifier {
   void setThemeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
     _themeMode = mode;
-    _settingsBox?.put(_themeModeKey, mode.name);
+    _settingsRepository?.put(_themeModeKey, mode.name);
     notifyListeners();
   }
 
